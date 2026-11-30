@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>UnBlurr Classroom | Admission registration</title>
+  <link rel="icon" href="assets/images/logo/favicon-32.png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@600;700&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/kiosk.css">
+  <script>
+    document.documentElement.dataset.theme = 'dark'; // the reception screens always use the dark design
+  </script>
+</head>
+
+<body class="kiosk">
+  <div class="k-art" aria-hidden="true"></div>
+  <div class="k-blur" aria-hidden="true"></div>
+  <div class="k-shell">
+    <aside class="k-welcome">
+      <img class="k-logo" src="assets/images/logo/unblurr-logo-dark-mode.png" alt="UnBlurr" height="40">
+      <p class="eyebrow">UnBlurr Classroom</p>
+      <h1>Welcome. Let us get your child started.</h1>
+      <ul class="k-points">
+        <li>Takes about five minutes</li>
+        <li>Student and parent logins reach you on WhatsApp and SMS</li>
+        <li>Your details are used only for admission and fee records</li>
+      </ul>
+    </aside>
+    <main class="k-main">
+      <p id="k-lock" class="notice" hidden>This device is not set up for registration. Please ask our staff.</p>
+      <form id="reg" class="k-card" novalidate>
+        <ol class="k-steps" aria-label="Progress">
+          <li class="on">Student</li>
+          <li>Parent</li>
+          <li>Batch and fees</li>
+          <li>Commitment</li>
+        </ol>
+        <div class="k-body">
+          <section data-step="1">
+            <h2>Student details</h2>
+            <div class="form k-grid2">
+              <label class="span2">
+                Student full name<input name="s_name" required autocomplete="off" placeholder="For example: Ayaan Khan">
+              </label>
+              <label>Date of birth<input type="date" name="s_dob" required></label>
+              <label>
+                Gender
+                <select name="s_gender" required>
+                  <option value="">Select</option>
+                  <option>Male</option>
+                  <option>Female</option>
+                  <option>Other</option>
+                </select>
+              </label>
+              <label>
+                Class
+                <select name="s_class" required>
+                  <option value="">Select</option>
+                  <option value="10">Class 10</option>
+                  <option value="12">Class 12</option>
+                </select>
+              </label>
+              <label>
+                Board
+                <select name="s_board" required>
+                  <option>CBSE</option>
+                  <option>ICSE</option>
+                  <option>State board</option>
+                  <option>Other</option>
+                </select>
+              </label>
+              <label class="span2">School name<input name="s_school" required></label>
+              <label>
+                Last exam percentage (optional)<input type="number" name="s_marks" min="0" max="100" step="0.1">
+              </label>
+              <label>
+                Student mobile<input type="tel" name="s_phone" required placeholder="10-digit number" inputmode="tel" pattern="[0-9+ ]{10,15}">
+              </label>
+              <label class="span2">
+                Student email<input type="email" name="s_email" required placeholder="For example: ayaan.khan@example.com">
+              </label>
+              <label class="span2">Home address<input name="address" required autocomplete="off"></label>
+              <label>City<input name="city" required></label>
+              <label>PIN code<input name="pin" required pattern="[0-9]{6}" inputmode="numeric" maxlength="6"></label>
+            </div>
+          </section>
+          <section data-step="2" hidden>
+            <h2>Parent or guardian</h2>
+            <div class="form k-grid2">
+              <label>Full name<input name="p_name" required placeholder="For example: Imran Khan"></label>
+              <label>
+                Relation
+                <select name="p_relation" required>
+                  <option value="">Select</option>
+                  <option>Mother</option>
+                  <option>Father</option>
+                  <option>Guardian</option>
+                </select>
+              </label>
+              <label>
+                Mobile (WhatsApp)<input type="tel" name="p_phone" required inputmode="tel" pattern="[0-9+ ]{10,15}">
+              </label>
+              <label>
+                Alternate mobile (optional)<input type="tel" name="p_alt" inputmode="tel" pattern="[0-9+ ]{10,15}">
+              </label>
+              <label>
+                Email<input type="email" name="p_email" required placeholder="For example: imran.khan@example.com">
+              </label>
+              <label>Occupation (optional)<input name="p_occ"></label>
+              <label>
+                Emergency contact name<input name="e_name" required placeholder="For example: Salman Ahmed">
+              </label>
+              <label>
+                Emergency contact mobile<input type="tel" name="e_phone" required inputmode="tel" pattern="[0-9+ ]{10,15}">
+              </label>
+              <label class="span2">
+                How did you hear about us? (optional)
+                <select name="source">
+                  <option value="">Select</option>
+                  <option>Friend or family</option>
+                  <option>Social media</option>
+                  <option>School</option>
+                  <option>Hoarding or poster</option>
+                  <option>Other</option>
+                </select>
+              </label>
+            </div>
+          </section>
+          <section data-step="3" hidden>
+            <h2>Choose batch and payment plan</h2>
+            <div class="form">
+              <label>
+                Batch
+                <select name="batch" id="batch" required></select>
+              </label>
+            </div>
+            <p class="muted" style="margin: var(--s3) 0 var(--s2)">
+              Pay once and save the most. Instalments are split into equal monthly parts.
+            </p>
+            <div id="plans" class="plans" role="radiogroup" aria-label="Payment plan"></div>
+          </section>
+          <section data-step="4" hidden>
+            <h2>Our commitment to each other</h2>
+            <div class="form">
+              <label>
+                Write the commitment you make for your child's studies<textarea name="commitment" required minlength="30" rows="3" placeholder="For example: we will make sure attendance is regular, homework is completed and we will support our child at home."></textarea>
+              </label>
+              <label>
+                Signed by (parent or guardian full name)<input name="signed_by" required placeholder="For example: Imran Khan">
+              </label>
+              <label class="check">
+                <input type="checkbox" name="consent" required><span>I confirm the details are correct and I agree to the selected fee plan and the centre's rules.</span>
+              </label>
+            </div>
+          </section>
+        </div>
+        <p class="form-status" id="k-msg" role="status"></p>
+        <div class="k-nav">
+          <button type="button" class="btn btn-ghost" id="back" hidden>Back</button>
+          <button type="button" class="btn btn-primary" id="next">Continue</button>
+          <button type="submit" class="btn btn-primary" id="done" hidden>Submit registration</button>
+        </div>
+      </form>
+      <section id="k-done" class="k-card k-success" hidden>
+        <h2>Registration complete</h2>
+        <p>Welcome to UnBlurr Classroom. Student and parent logins are on their way by WhatsApp and SMS.</p>
+        <div class="k-ids">
+          <div><span>Student ID</span><b id="o-s"></b></div>
+          <div><span>Parent ID</span><b id="o-p"></b></div>
+        </div>
+        <p id="o-msg" class="muted"></p>
+        <p class="muted">This screen resets in <span id="o-t">45</span> seconds for the next family.</p>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="js/offline.js"></script>
+</body>
+
+</html>

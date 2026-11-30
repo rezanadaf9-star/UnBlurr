@@ -1,0 +1,58 @@
+/* UNBLURR design tokens. Colours come from the official logo:
+   cyan #01D3D4, navy #061226. Change a value here and the whole site updates. */
+:root {
+  --cyan: #01d3d4;
+  --navy: #061226;
+
+  /* Light theme (default) */
+  --bg: #ffffff;
+  --bg-soft: #eafafa; /* soft cyan tint for alternate bands */
+  --surface: #ffffff;
+  --text: #061226;
+  --text-muted: #435468;
+  --line: #cde6e8;
+  --accent: var(--cyan);
+  --accent-big: #00b6b8; /* large numerals only */
+  --accent-text: #007c80; /* darker cyan, readable as text on white */
+  --on-accent: #061226; /* text placed on top of cyan */
+  --band: #e2f7f7; /* feature band: a deeper cyan tint */
+  --on-band: #061226;
+  --on-band-muted: #435468;
+  --shadow: 0 1px 2px rgb(6 18 38 / .06), 0 8px 24px rgb(6 18 38 / .06);
+
+  /* Type */
+  --font-head: "Sora", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --fs-sm: clamp(.8rem, .78rem + .08vw, .875rem);
+  --fs-base: clamp(.94rem, .91rem + .12vw, 1.04rem);
+  --fs-lg: clamp(1.05rem, 1rem + .3vw, 1.2rem);
+  --fs-h2: clamp(1.4rem, 1.1rem + 1.3vw, 2rem);
+  --fs-h1: clamp(1.85rem, 1.2rem + 2.8vw, 3rem);
+
+  /* Spacing scale */
+  --s1: .25rem;
+  --s2: .5rem;
+  --s3: 1rem;
+  --s4: 1.5rem;
+  --s5: clamp(2rem, 1.5rem + 2vw, 3rem);
+  --s6: clamp(2.5rem, 1.6rem + 3.5vw, 4.5rem);
+  --radius: 12px;
+  --wrap: 75rem;
+  --header-h: 3.75rem;
+}
+
+[data-theme="dark"] {
+  --bg: #061226;
+  --bg-soft: #0a1b33;
+  --surface: #0d2240;
+  --text: #eaf2f8;
+  --text-muted: #9db0c3;
+  --line: #1a3253;
+  --accent-text: #01d3d4;
+  --accent-big: #01d3d4;
+  --band: #0c2240;
+  --on-band: #eaf2f8;
+  --on-band-muted: #9db0c3;
+  --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 8px 24px rgb(0 0 0 / .35);
+  color-scheme: dark;
+}

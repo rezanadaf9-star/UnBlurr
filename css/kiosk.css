@@ -1,0 +1,354 @@
+/* UnBlurr Classroom admission screen: classroom photo with a soft blur layer, dark card.
+   The card is never taller than the screen: the form area scrolls inside it and the buttons stay in view. */
+.kiosk {
+  min-height: 100dvh;
+  color: #fff;
+  color-scheme: dark;
+  background: #061226;
+  overflow-x: hidden;
+}
+
+.k-art,
+.k-blur {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 62vw;
+  -webkit-mask-image: linear-gradient(to right, #000 30%, transparent 98%);
+  mask-image: linear-gradient(to right, #000 30%, transparent 98%);
+  pointer-events: none;
+}
+
+.k-art {
+  background: url(../assets/images/unblurr-classroom.jpg) 30% center / cover;
+}
+
+/* the blur layer: a little blur over the photo so the text on top stays clear */
+.k-blur {
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  background: linear-gradient(to right, rgb(6 18 38 / 0.28), rgb(6 18 38 / 0.5));
+}
+
+.k-shell {
+  position: relative;
+  display: grid;
+  width: 100%;
+  gap: var(--s3);
+  padding: var(--s3);
+  min-height: 100dvh;
+  max-width: 96rem;
+  margin-inline: auto;
+  align-items: center;
+}
+
+.k-welcome {
+  position: relative;
+  display: grid;
+  gap: var(--s3);
+  align-content: end;
+  padding-bottom: var(--s5);
+}
+
+.k-welcome::before {
+  content: "";
+  position: absolute;
+  inset: -3rem -2rem 0 -3rem;
+  z-index: -1;
+  background: radial-gradient(ellipse at 35% 75%, rgb(6 18 38 / 0.7), transparent 70%);
+}
+
+.k-logo {
+  height: 2.2rem;
+  width: auto;
+  justify-self: start;
+}
+
+.k-welcome .eyebrow {
+  color: var(--cyan);
+  margin: 0;
+}
+
+.k-welcome h1 {
+  font-size: var(--fs-h2);
+  max-width: 16ch;
+  color: #fff;
+  text-shadow: 0 2px 18px rgb(6 18 38 / 0.8);
+}
+
+.k-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+  color: #e6f0f7;
+  text-shadow: 0 1px 10px rgb(6 18 38 / 0.9);
+  font-size: var(--fs-sm);
+}
+
+.k-points li::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--cyan);
+  margin-right: 0.6rem;
+}
+
+.k-card {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 2 * var(--s3));
+  padding: var(--s4);
+  border-radius: 24px;
+  background: #0f2444;
+  border: 1px solid #1f3a63;
+  box-shadow: 0 24px 70px rgb(0 0 0 / 0.45);
+}
+
+.k-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+
+  /* room for the focus ring: the scroll area would otherwise clip it at the edges */
+  margin-inline: -8px;
+  padding: 6px 8px;
+}
+
+.k-steps {
+  list-style: none;
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 0 var(--s3);
+  padding: 0;
+}
+
+.k-steps li {
+  flex: 1;
+  text-align: center;
+  font: 600 0.75rem var(--font-head);
+  color: #8fb2c8;
+  padding-top: 0.55rem;
+  border-top: 4px solid #1d3558;
+}
+
+.k-steps li.on {
+  color: var(--cyan);
+  border-color: var(--cyan);
+}
+
+.k-steps li.ok {
+  color: #5fc4cc;
+  border-color: #1b8d99;
+}
+
+.k-card h2 {
+  font-size: 1.35rem;
+  margin: 0 0 var(--s3);
+  color: #fff;
+}
+
+.k-grid2 {
+  grid-template-columns: 1fr;
+  gap: 0.7rem var(--s3);
+}
+
+@media (min-width: 36em) {
+  .k-grid2 {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .k-grid2 .span2 {
+    grid-column: 1 / -1;
+  }
+}
+
+.k-card .form label {
+  color: #e6f0f8;
+}
+
+.k-card .form input:not([type="checkbox"]),
+.k-card .form select,
+.k-card .form textarea {
+  min-height: 2.5rem;
+  color: #fff;
+  background: #122a4d;
+  border: 1.5px solid #223f6a;
+  border-radius: 12px;
+}
+
+.k-card .form textarea {
+  min-height: 4.5rem;
+}
+
+.k-card select option {
+  color: #061226;
+  background: #fff;
+}
+
+.k-card .form-status {
+  color: var(--cyan);
+  min-height: 1.2em;
+  margin: 0.3rem 0 0;
+  font-size: var(--fs-sm);
+}
+
+.k-card .muted {
+  color: #b9cddd;
+}
+
+.k-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px solid #1f3a63;
+}
+
+.k-nav .btn {
+  min-width: 8rem;
+}
+
+#next,
+#done {
+  margin-left: auto;
+}
+
+.k-card .btn-ghost {
+  color: #fff;
+  border-color: rgb(255 255 255 / 0.5);
+}
+
+.plans {
+  display: grid;
+  gap: 0.8rem;
+}
+
+@media (min-width: 36em) {
+  .plans {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.plan {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+
+.plan input {
+  position: absolute;
+  opacity: 0;
+}
+
+.plan-body {
+  display: grid;
+  gap: 0.2rem;
+  padding: var(--s3);
+  border-radius: 14px;
+  border: 1.5px solid #223f6a;
+  background: #122a4d;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.plan:hover .plan-body {
+  border-color: rgb(1 211 212 / 0.7);
+}
+
+.plan input:checked + .plan-body {
+  border-color: var(--accent);
+  background: rgb(1 211 212 / 0.14);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.plan-amt {
+  font: 700 1.25rem var(--font-head);
+}
+
+.plan small {
+  color: #b9cddd;
+}
+
+.plan em {
+  position: absolute;
+  top: -0.6rem;
+  right: 0.8rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 0.7rem var(--font-head);
+  font-style: normal;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+}
+
+.k-success {
+  text-align: center;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.k-ids {
+  display: flex;
+  gap: var(--s5);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.k-ids span {
+  display: block;
+  color: #b9cddd;
+  font-size: var(--fs-sm);
+}
+
+.k-ids b {
+  font: 700 1.6rem var(--font-head);
+  color: var(--cyan);
+}
+
+@media (min-width: 62em) {
+  .k-shell {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 44rem);
+    padding: var(--s4);
+    gap: var(--s5);
+  }
+
+  .k-card {
+    max-height: calc(100dvh - 2 * var(--s4));
+  }
+
+  .k-welcome {
+    align-self: stretch;
+    padding-block: var(--s3);
+  }
+}
+
+@media (max-width: 61.99em) {
+  .k-art,
+  .k-blur {
+    width: 100vw;
+    height: 34vh;
+    inset: 0 0 auto 0;
+    -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent);
+    mask-image: linear-gradient(to bottom, #000 40%, transparent);
+  }
+
+  .k-welcome {
+    padding-bottom: 0;
+    min-height: 22vh;
+  }
+
+  .k-welcome h1 {
+    max-width: none;
+    font-size: 1.4rem;
+  }
+
+  .k-points {
+    display: none;
+  }
+
+  .k-card {
+    max-height: calc(100dvh - 22vh - 5rem);
+  }
+}
