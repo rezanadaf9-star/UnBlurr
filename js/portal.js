@@ -3,6 +3,11 @@
 // Real protection is Row Level Security in the database; this file only shows the screens.
 import { supabase, configured } from './config/supabase.js';
 import { pay } from './pay.js';
+import { createStudentViews } from './student-views.js';
+import { el as h } from './ui/dom.js';
+import { icon } from './ui/icons.js';
+import { emptyState } from './ui/components.js';
+import { initials, date } from './ui/format.js';
 
 const role = document.body.dataset.role;      // student | teacher | admin
 const $ = s => document.querySelector(s);
@@ -10,6 +15,7 @@ const q = t => supabase.from(t);
 const say = t => { $('#msg').textContent = t; };
 const nul = x => (x === '' ? null : x);
 let uid = null;
+let profile = null;
 const normPhone = x => { const d = x.replace(/[^\d+]/g, ''); return /^\+\d{10,15}$/.test(d) ? d : /^\d{10}$/.test(d) ? '+91' + d : /^91\d{10}$/.test(d) ? '+' + d : null; };
 
 function el(tag, attrs = {}, ...kids) {
@@ -125,6 +131,62 @@ const videoView = {
   list: lessonList
 };
 
+const liveView = {
+  l: 'Live classes',
+  note: 'Students can join from 10 minutes before the start. Attendance is recorded automatically from their join time and time spent in the class.',
+  fields: [{ ...B, opts: taught }, { n: 'title', l: 'Class title' }, { n: 'starts_at', l: 'Starts at', t: 'datetime-local' }, { n: 'duration_min', l: 'Length in minutes', t: 'number' },
+    { n: 'join_url', l: 'Class link (https://...). A YouTube embed link plays inside the portal; any other link opens in a new tab.', t: 'url' }],
+  save: v => q('live_classes').insert({ batch_id: v.batch_id, title: v.title, starts_at: new Date(v.starts_at).toISOString(), duration_min: Math.round(Number(v.duration_min)), join_url: v.join_url, teacher_id: uid }),
+  list: () => rows('live_classes', 'title,starts_at,duration_min,batches(name)', c => `${c.title} · ${c.batches?.name} · ${new Date(c.starts_at).toLocaleString('en-GB')} · ${c.duration_min} min`, r => r.order('starts_at', { ascending: false }))
+};
+
+// One question per line: Question | Option A | Option B | Option C | Option D | Correct letter | Marks | Topic
+const quizView = {
+  l: 'Quizzes',
+  note: 'Add one question per line, in this order: Question | A | B | C | D | correct letter | marks | topic. Students are scored automatically when they submit.',
+  fields: [{ ...B, opts: taught }, { n: 'title', l: 'Quiz title' }, { n: 'duration_min', l: 'Time allowed (minutes)', t: 'number' },
+    { n: 'opens_at', l: 'Opens at', t: 'datetime-local', opt: 1 }, { n: 'closes_at', l: 'Closes at', t: 'datetime-local', opt: 1 }, { n: 'questions', l: 'Questions', t: 'textarea', max: 12000 }],
+  save: async v => {
+    const parsed = [];
+    for (const [i, line] of v.questions.split('\n').map(x => x.trim()).filter(Boolean).entries()) {
+      const c = line.split('|').map(x => x.trim());
+      const correct = 'ABCD'.indexOf((c[5] || '').toUpperCase());
+      if (c.length < 6 || c.slice(0, 5).some(x => !x) || correct < 0) return { error: { message: `Line ${i + 1} is not in the format Question | A | B | C | D | correct letter.` } };
+      parsed.push({ position: i + 1, question: c[0], options: c.slice(1, 5), correct_index: correct, marks: Number(c[6]) || 1, topic: c[7] || null });
+    }
+    if (!parsed.length) return { error: { message: 'Add at least one question.' } };
+    const iso = x => (x ? new Date(x).toISOString() : null);
+    const made = await q('quizzes').insert({ batch_id: v.batch_id, title: v.title, duration_min: Math.round(Number(v.duration_min)), opens_at: iso(v.opens_at), closes_at: iso(v.closes_at), total_marks: parsed.reduce((a, x) => a + x.marks, 0) }).select('id').single();
+    if (made.error) return made;
+    const r = await q('quiz_questions').insert(parsed.map(x => ({ ...x, quiz_id: made.data.id })));
+    if (r.error) await q('quizzes').delete().eq('id', made.data.id);
+    return r;
+  },
+  list: () => rows('quizzes', 'title,duration_min,total_marks,batches(name)', z => `${z.title} · ${z.batches?.name} · ${z.total_marks} marks · ${z.duration_min} min`)
+};
+
+// Attendance, time spent, last login and quiz average per student. Teachers see their batches, parents their children.
+async function attendanceReport() {
+  const { data, error } = await supabase.rpc('attendance_overview');
+  if (error) say(error.message);
+  const list = data || [];
+  const box = h('div', { class: 'table-wrap' });
+  const search = h('input', { type: 'search', placeholder: 'Search student', 'aria-label': 'Search student' });
+  const draw = () => {
+    const term = search.value.toLowerCase();
+    const shown = list.filter(r => r.student_name.toLowerCase().includes(term));
+    const pct = r => (r.held ? Math.round((r.attended / r.held) * 100) : null);
+    const pill = r => { const x = pct(r); return x == null ? h('span', { class: 'pill' }, 'No classes yet') : h('span', { class: 'pill num ' + (x >= 75 ? 'ok' : x >= 50 ? 'warn' : 'bad') }, `${x}% (${r.attended}/${r.held})`); };
+    box.replaceChildren(shown.length ? h('table', { class: 'table' }, h('thead', {}, h('tr', {}, ...['Student', 'Batch', 'Live attendance', 'Watched this week', 'Last login', 'Quiz average'].map(t => h('th', {}, t)))),
+      h('tbody', {}, ...shown.map(r => h('tr', {}, h('td', {}, r.student_name), h('td', {}, r.batch_name), h('td', {}, pill(r)), h('td', { class: 'num' }, r.week_minutes + ' min'),
+        h('td', {}, r.last_login ? date(r.last_login) : 'Never'), h('td', { class: 'num' }, r.quiz_avg == null ? '-' : r.quiz_avg + '%')))))
+      : emptyState('No students to show', 'Attendance appears once students are enrolled and a live class has ended.'));
+  };
+  search.addEventListener('input', draw);
+  draw();
+  return h('div', {}, h('h1', {}, role === 'parent' ? 'Progress' : 'Attendance'), h('p', { class: 'lede' }, 'Live attendance is counted automatically: present means at least 60% of the class and joined within 10 minutes of the start.'), h('p', {}, search), box);
+}
+
 const profileView = {
   l: 'Profile',
   note: 'Leave a box empty to keep it as it is. A new password needs at least 8 characters.',
@@ -150,48 +212,36 @@ const profileView = {
   list: () => rows('profiles', 'full_name,email,phone,class_level,login_code', x => `${x.full_name} · ${x.email} · ${x.phone || 'no phone'} · class ${x.class_level ?? '-'}${x.login_code ? ' · ID ' + x.login_code : ''}`, r => r.eq('id', uid))
 };
 
+const studentViews = createStudentViews({ supabase, getUid: () => uid, getProfile: () => profile, say, go: (k, p) => show(k, p) });
 const VIEWS = {
   parent: {
     overview: { l: 'My child', list: async () => [
       ...await rows('profiles', 'full_name,class_level,student_mode,login_code', c => `${c.full_name} · Class ${c.class_level} · ${c.student_mode} · ID ${c.login_code}`, r => r.eq('role', 'student')),
       ...await rows('enrolments', 'status,profiles(full_name),batches(name)', e => `${e.profiles?.full_name}: ${e.batches?.name} (${e.status})`)] },
-    progress: { l: 'Progress', note: 'Quiz scores, attendance and test reports will appear here once your child\'s teachers record them. Reports are not built yet.' },
+    progress: { l: 'Progress', render: attendanceReport },
     fees: { l: 'Fees and receipts', list: feesList },
     complaints: { l: 'Complaints', fields: [{ n: 'student_id', l: 'About which child', t: 'select', opts: children }, { n: 'subject', l: 'Subject' }, { n: 'body', l: 'Details', t: 'textarea' }],
       save: v => q('complaints').insert(v), list: () => rows('complaints', 'subject,status,created_at', c => `${c.subject} · ${c.status} · ${new Date(c.created_at).toLocaleDateString()}`) }
   },
   student: {
-    home: { l: 'Home', list: async () => {
+    home: { l: 'Home', render: () => studentViews.home(), _old: async () => {
       const [b, l, m, d, a, done] = await Promise.all([count('enrolments', r => r.eq('status', 'active')), count('lessons'), count('materials'), count('doubts', r => r.is('answer', null)), count('assignments'), count('lesson_progress')]);
       const latest = await rows('lessons', LESSON_COLS, x => lessonNode(x, null), r => r.limit(3));
       const news = await rows('announcements', 'title,body', x => `Announcement: ${x.title}. ${x.body}`, r => r.limit(3));
       return [`Active batches: ${b}`, `Lectures completed: ${done} of ${l}`, `Study material: ${m} · Assignments: ${a}`, `Doubts waiting for a reply: ${d}`,
         ...(latest.length ? [el('b', {}, 'Continue learning'), ...latest] : []), ...news];
     } },
-    batches: { l: 'My batches', list: () => rows('enrolments', 'status,reserved_until,batch_id,batches(name)', e => {
-      const box = el('details', {}, el('summary', {}, `${e.batches?.name} · ${e.status}${e.reserved_until ? ' until ' + new Date(e.reserved_until).toLocaleString() : ''}`));
-      if (e.status !== 'active') return box;
-      let loaded = false;
-      box.addEventListener('toggle', async () => {
-        if (!box.open || loaded) return;
-        loaded = true;
-        const done = await doneSet();
-        const [ls, ms, as] = await Promise.all([
-          rows('lessons', LESSON_COLS, l => lessonNode(l, done), r => r.eq('batch_id', e.batch_id)),
-          rows('materials', 'title,url,kind', m => link(`${m.title} (${m.kind})`, m.url), r => r.eq('batch_id', e.batch_id)),
-          rows('assignments', 'title,due_date', a => `${a.title}${a.due_date ? ' · due ' + a.due_date : ''}`, r => r.eq('batch_id', e.batch_id))]);
-        const part = (t, items) => el('div', { style: 'margin-top:.75rem' }, el('b', {}, `${t} (${items.length})`), ...items.map(x => el('div', { style: 'margin-top:.4rem' }, x)));
-        box.append(part('Lectures', ls), part('Study material', ms), part('Assignments', as));
-      });
-      return box;
-    }) },
+    batches: { l: 'My batches', render: () => studentViews.batches() },
+    batch: { l: 'Batch', render: p => studentViews.batch(p) },
+    live: { l: 'Live class', render: p => studentViews.live(p) },
+    quiz: { l: 'Quiz', render: p => studentViews.quiz(p) },
     lectures: { l: 'Lectures', list: lessonList },
     notes: { l: 'Notes', list: matList() },
     news: { l: 'Announcements', list: newsList },
     doubts: { l: 'Doubts', fields: [{ ...B, opts: myBatches }, { n: 'question', l: 'Your question', t: 'textarea' }],
       save: v => q('doubts').insert({ batch_id: v.batch_id, question: v.question }),
       list: () => rows('doubts', 'question,answer', d => `Q: ${d.question} — ${d.answer ? 'A: ' + d.answer : 'waiting for your teacher'}`) },
-    practice: { l: 'Practice', list: matList('practice') },
+    practice: { l: 'Practice', render: () => studentViews.practice() },
     quizzes: { l: 'Quizzes', note: 'Quiz links your teachers add appear here. Automatic scoring is coming later.', list: matList('quiz') },
     assignments: { l: 'Assignments', list: assignList },
     fees: { l: 'Fees', list: feesList },
@@ -207,6 +257,7 @@ const VIEWS = {
       } }
   },
   teacher: {
+    live: liveView, quiz: quizView, attendance: { l: 'Attendance', render: attendanceReport },
     batches: { l: 'My batches', list: () => rows('batch_teachers', 'batches(name,start_date)', e => e.batches?.name, r => r.order('batch_id')) },
     students: { l: 'My students', list: () => rows('enrolments', 'status,profiles(full_name,class_level),batches(name)', e => `${e.profiles?.full_name} · Class ${e.profiles?.class_level ?? '-'} · ${e.batches?.name} · ${e.status}`) },
     video: videoView,
@@ -231,7 +282,8 @@ const VIEWS = {
     profile: profileView
   },
   admin: {
-    home: { l: 'Overview', list: async () => {
+    live: liveView, quiz: quizView, attendance: { l: 'Attendance', render: attendanceReport },
+    home: { l: 'Overview', render: adminOverview, _old: async () => {
       const [s, b, e, d, a, m] = await Promise.all([count('profiles', r => r.eq('role', 'student')), count('batches', r => r.eq('status', 'published')), count('enrolments', r => r.eq('status', 'active')), count('installments', r => r.eq('status', 'due')), count('educator_applications', r => r.eq('status', 'new')), count('contact_messages')]);
       return [`Students: ${s}`, `Published batches: ${b}`, `Active enrolments: ${e}`, `Fee instalments due: ${d}`, `New educator applications: ${a}`, `Contact messages: ${m}`];
     } },
@@ -309,34 +361,36 @@ const VIEWS = {
         row.append(b);
       }
       return row;
-    }, r => r.order('due_date')) },
-    more: { l: 'Coming later', note: 'Not built yet: batch wizard steps, website editor, tests, online payment gateway, analytics, audit logs.' }
+    }, r => r.order('due_date')) }
   }
 };
 const who = async email => (await q('profiles').select('id').eq('email', email.toLowerCase().trim()).maybeSingle()).data?.id;
 
 async function field(f) {
   const t = f.t || 'text';
-  const input = t === 'select' ? el('select', { name: f.n }) : t === 'textarea' ? el('textarea', { name: f.n, maxlength: 2000 }) : el('input', { name: f.n, type: t, ...(t === 'file' ? { accept: f.accept || 'image/jpeg,image/png,image/webp' } : {}) });
+  const input = t === 'select' ? el('select', { name: f.n }) : t === 'textarea' ? el('textarea', { name: f.n, maxlength: f.max || 2000, rows: 6 }) : el('input', { name: f.n, type: t, ...(t === 'file' ? { accept: f.accept || 'image/jpeg,image/png,image/webp' } : {}) });
   if (t === 'number') { input.min = 0; input.step = '0.01'; }
   if (t === 'select') for (const [v, l] of await f.opts()) input.append(new Option(l, v));
   input.required = !f.opt;
   return el('label', {}, f.l, input);
 }
 
-async function show(key) {
+async function show(key, params) {
   current = key;
   const v = VIEWS[role][key];
   say('');
-  document.querySelectorAll('.side button').forEach(b => b.setAttribute('aria-current', b.dataset.v === key));
-  $('.side').classList.remove('open');
+  const navKey = ['batch', 'live', 'quiz'].includes(key) ? 'batches' : key;
+  document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-current', String(b.dataset.v === navKey)));
+  closeMenus();
   const main = $('#view');
-  main.replaceChildren(el('h2', {}, v.l));
+  scrollTo(0, 0);
+  if (v.render) return main.replaceChildren(await v.render(params));
+  main.replaceChildren(el('h1', {}, v.l));
   if (v.note) main.append(el('p', { class: 'notice' }, v.note));
   if (v.fields) {
     const form = el('form', { class: 'form' });
     for (const f of v.fields) form.append(await field(f));
-    form.append(el('button', { class: 'btn btn-primary', type: 'submit' }, 'Save'));
+    form.append(el('button', { class: 'ub-btn primary', type: 'submit' }, 'Save'));
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const { error } = await v.save(Object.fromEntries(new FormData(form)));
@@ -347,12 +401,41 @@ async function show(key) {
     main.append(form);
   }
   if (v.list) {
-    const ul = el('ul', { class: 'items' });
     const items = await v.list();
-    if (!items.length) items.push('Nothing here yet.');
+    if (!items.length) return main.append(emptyState('Nothing here yet', 'New entries will show up in this list.'));
+    const ul = el('ul', { class: 'items' });
     items.forEach(i => ul.append(el('li', {}, i)));
     main.append(ul);
   }
+}
+
+// Admin overview: counts and a 30-day enrolment trend, drawn as one inline SVG line.
+async function adminOverview() {
+  const since = new Date(Date.now() - 29 * 864e5).toISOString();
+  const [students, published, active, due, apps, msgs, recent] = await Promise.all([
+    count('profiles', r => r.eq('role', 'student')), count('batches', r => r.eq('status', 'published')), count('enrolments', r => r.eq('status', 'active')),
+    count('installments', r => r.eq('status', 'due')), count('educator_applications', r => r.eq('status', 'new')), count('contact_messages'),
+    q('enrolments').select('created_at').gte('created_at', since)]);
+  const perDay = Array(30).fill(0);
+  (recent.data || []).forEach(e => { const i = 29 - Math.floor((Date.now() - new Date(e.created_at)) / 864e5); if (perDay[i] != null) perDay[i]++; });
+  const max = Math.max(1, ...perDay);
+  const ns = 'http://www.w3.org/2000/svg';
+  const spark = document.createElementNS(ns, 'svg');
+  spark.setAttribute('viewBox', '0 0 120 30'); spark.setAttribute('class', 'spark'); spark.setAttribute('preserveAspectRatio', 'none');
+  const line = document.createElementNS(ns, 'polyline');
+  line.setAttribute('points', perDay.map((n, i) => `${(i / 29) * 120},${28 - (n / max) * 26}`).join(' '));
+  line.setAttribute('fill', 'none'); line.setAttribute('stroke', 'currentColor'); line.setAttribute('stroke-width', '1.5');
+  spark.append(line);
+  const kpi = (n, l, key) => h('button', { class: 'stat', type: 'button', onclick: () => key && show(key) }, h('b', { class: 'num' }, String(n)), h('span', {}, l));
+  const trend = h('div', { class: 'stat' }, h('b', { class: 'num' }, String(perDay.reduce((a, b) => a + b, 0))), h('span', {}, 'New enrolments, last 30 days'), spark);
+  return h('div', {}, h('h1', {}, 'Overview'), h('p', { class: 'lede' }, 'What needs attention today.'),
+    h('div', { class: 'stats' }, kpi(students, 'Students', 'leads'), kpi(active, 'Active enrolments', 'enrol'), kpi(published, 'Published batches', 'batches'),
+      kpi(due, 'Fee instalments due', 'installments'), kpi(apps, 'New educator applications', 'educators'), kpi(msgs, 'Contact messages', 'messages'), trend));
+}
+
+function closeMenus() {
+  $('.a-side')?.classList.remove('open');
+  const m = $('#menu-list'); if (m) m.hidden = true;
 }
 
 async function start() {
@@ -363,17 +446,45 @@ async function start() {
   const { data: p } = await q('profiles').select('full_name,role,student_mode,login_code').eq('id', uid).single();
   const allowed = { student: ['student', 'teacher', 'staff', 'admin'], teacher: ['teacher', 'admin'], admin: ['admin', 'staff'], parent: ['parent', 'admin'] }[role];
   if (!p || !allowed.includes(p.role)) return location.replace('../index.html');
-  $('#who').textContent = `${p.full_name || session.user.email} · ${p.login_code || p.role}`;
-  const side = $('.side');
-  // Offline (UnBlurr Classroom) students get a lighter portal: practice, quizzes, assignments and fees.
-  const keys = role === 'student' && p.student_mode === 'offline' ? ['home', 'quizzes', 'assignments', 'practice', 'fees', 'news', 'profile'] : Object.keys(VIEWS[role]).filter(k => !(role === 'student' && k === 'fees'));
-  for (const k of keys) side.append(el('button', { 'data-v': k, onclick: () => show(k) }, VIEWS[role][k].l));
-  show(keys[0]);
+  supabase.rpc('log_login');
+  setInterval(() => { if (document.visibilityState === 'visible') supabase.rpc('heartbeat', { p_kind: 'portal', p_ref: null, p_batch: null, p_secs: 60 }); }, 60000);
+  const offline = role === 'student' && p.student_mode === 'offline';
+  profile = p;
+  const NAV = {
+    student: offline ? ['home', 'batches', 'practice', 'fees'] : ['home', 'batches', 'practice', 'doubts'],
+    teacher: ['batches', 'live', 'quiz', 'attendance', 'doubts'],
+    parent: ['overview', 'progress', 'fees', 'complaints']
+  };
+  const MENU = {
+    student: offline ? ['news', 'profile', 'account'] : ['profile', 'history', 'news', 'account'],
+    teacher: ['students', 'lecture', 'video', 'notes', 'assignments', 'news', 'profile'],
+    parent: [], admin: []
+  };
+  const GROUPS = [['Overview', ['home']], ['Academics', ['courses', 'batches', 'video', 'live', 'quiz', 'attendance']], ['People', ['users', 'enrol', 'teachers', 'leads', 'educators']],
+    ['Money', ['orders', 'installments', 'fees', 'payments', 'offline']], ['Communication', ['news', 'messages']]];
+  const goTo = k => () => show(k);
+  if (role === 'admin') {
+    const side = $('.a-side');
+    for (const [name, keys] of GROUPS) { side.append(h('h4', {}, name)); keys.forEach(k => side.append(h('button', { 'data-v': k, onclick: goTo(k) }, VIEWS.admin[k].l))); }
+  } else {
+    NAV[role].forEach(k => $('#nav').append(h('button', { 'data-v': k, onclick: goTo(k) }, VIEWS[role][k].l)));
+    const tabs = $('#tab-bar');
+    if (tabs && role === 'student') [['home', 'Home', 'home'], ['batches', 'Batches', 'book'], ['practice', 'Practice', 'pencil'], ['profile', 'Profile', 'user']]
+      .forEach(([k, l, i]) => tabs.append(h('button', { 'data-v': k, onclick: goTo(k) }, icon(i), l)));
+  }
+  const list = $('#menu-list');
+  list.append(h('p', { class: 'menu-who' }, `${p.full_name || session.user.email}`));
+  MENU[role].forEach(k => list.append(h('button', { 'data-v': k, onclick: goTo(k) }, VIEWS[role][k].l)));
+  list.append(h('button', { onclick: async () => { await supabase.auth.signOut(); location.replace('../login.html'); } }, 'Log out'));
+  $('#avatar').textContent = initials(p.full_name || session.user.email);
+  $('#avatar').addEventListener('click', e => { e.stopPropagation(); list.hidden = !list.hidden; });
+  document.addEventListener('click', () => { list.hidden = true; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });
+  show(role === 'admin' ? 'home' : NAV[role][0]);
 }
 
 // shell controls
-$('#logout').addEventListener('click', async () => { await supabase?.auth.signOut(); location.replace('../login.html'); });
-$('#menu').addEventListener('click', () => $('.side').classList.toggle('open'));
+$('#menu')?.addEventListener('click', () => $('.a-side').classList.toggle('open'));
 $('#theme').addEventListener('click', () => {
   const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = next;

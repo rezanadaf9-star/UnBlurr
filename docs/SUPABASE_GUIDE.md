@@ -26,7 +26,7 @@ Supabase is the backend: it stores your data, handles logins and keeps files. Do
 3. After you deploy, add your live address (for example https://yourname.vercel.app/**) and change Site URL to it.
 
 ## 5. Make yourself the Super Admin
-1. Run the website with Live Server, register with your own email and phone, click the link in the verification email.
+1. Run the website with Live Server, register with your own email and phone. You land on your dashboard straight away, because email confirmation is switched off (see docs/PORTAL_REDESIGN_GUIDE.md, step 1).
 2. In SQL Editor run this, with your own email:
    update public.profiles set role = 'admin' where email = 'you@example.com';
 3. Log out and log in again. You will land on the Admin panel.

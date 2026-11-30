@@ -27,7 +27,7 @@ function friendly(e) {
 f.addEventListener('submit', async e => {
   e.preventDefault();
   if (!configured) { status.textContent = 'Supabase is not set up yet. See the setup guide.'; return; }
-  submit.disabled = true; status.textContent = 'Please wait...';
+  submit.disabled = true; const label = submit.textContent; submit.textContent = 'Logging in...'; status.textContent = '';
   try {
     const raw = val('email').toLowerCase();
     const isId = st.tab === 'email' && !raw.includes('@') && /^ub[sp]\d{2}-\d{4}$/.test(raw);
@@ -52,5 +52,5 @@ f.addEventListener('submit', async e => {
     if (res.error) throw res.error;
     await goHome(res.data.user.id);
   } catch (err) { status.textContent = friendly(err); }
-  submit.disabled = false;
+  submit.disabled = false; submit.textContent = label;
 });
