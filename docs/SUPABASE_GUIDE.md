@@ -13,12 +13,12 @@ Supabase is the backend: it stores your data, handles logins and keeps files. Do
 3. In VS Code open `js/config/supabase.js` and paste them in place of PASTE_YOUR_PROJECT_URL and PASTE_YOUR_PUBLISHABLE_KEY.
 4. Never paste the service_role key anywhere in the project.
 
-## 3. Create the database (run three files, in this order, once each)
+## 3. Create or update the database (run migrations in order, one at a time)
 1. Open SQL Editor, then New query.
 2. Open `supabase/migrations/001_core.sql`, copy everything, paste, click Run. Wait for Success.
 3. Repeat with `002_portals.sql`, then `003_checkout.sql`, then `004_roles.sql` (run it alone as its own query), then `005_offline.sql`, then `006_educators.sql`, then `007_video_and_progress.sql`. Optionally run `supabase/seed.sql` for the demo XYZ Batch.
-4. Check Table Editor: you should see profiles, courses, batches, enrolments, contact_messages, batch_teachers, lessons, materials, announcements, doubts, site_settings.
-5. Check Storage: a bucket named course-banners should exist.
+8. Run `008_portal_features.sql`, `009_live_quiz_attendance.sql`, and `010_quiz_attendance_corrections.sql` in order, each in its own SQL Editor query. If 001–007 were already deployed, run only 008–010; do not rerun the earlier migrations without a deliberate recovery plan.
+9. Check Table Editor and Storage for the expected tables and buckets. Do not assume migrations or storage policies are live until you verify them in the dashboard.
 
 ## 4. Sign-in settings
 1. Authentication, then Providers: keep Email on.
@@ -68,5 +68,5 @@ Always open the site with Live Server. Double-clicking the HTML files blocks the
 - new row violates row-level security: you are not an admin, or that action is not allowed for your role.
 - Banner not showing: check the file is JPG/PNG/WebP and under 2 MB, and the batch is Published.
 
-## 10. Not available yet
-Real online payments (card or UPI gateway), tests and assignments, live classes, the website editor. These need extra setup and are planned next.
+## 10. Launch verification
+This project includes payment Edge Function source files, quiz/attendance migrations, and live-class related code, but source code alone does not confirm live deployment or successful testing. Deploy Edge Functions, configure secrets and storage policies, and test authentication, enrolment, payment/webhook handling, role permissions, quizzes, attendance, and file access before real students use the site. The AI Tutor interface is currently demo-only unless its protected backend integration is separately implemented.

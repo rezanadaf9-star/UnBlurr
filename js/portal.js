@@ -8,6 +8,7 @@ import { el as h } from './ui/dom.js';
 import { icon } from './ui/icons.js';
 import { emptyState } from './ui/components.js';
 import { initials, date } from './ui/format.js';
+import { STUDENT_LABELS, studentNav, studentMenu, STUDENT_TABS, AI_TUTOR_URL } from './student-nav.js';
 
 const role = document.body.dataset.role;      // student | teacher | admin
 const $ = s => document.querySelector(s);
@@ -231,6 +232,7 @@ const VIEWS = {
       return [`Active batches: ${b}`, `Lectures completed: ${done} of ${l}`, `Study material: ${m} · Assignments: ${a}`, `Doubts waiting for a reply: ${d}`,
         ...(latest.length ? [el('b', {}, 'Continue learning'), ...latest] : []), ...news];
     } },
+    ai: { l: 'AI Tutor', href: AI_TUTOR_URL.fromPortal },
     batches: { l: 'My batches', render: () => studentViews.batches() },
     batch: { l: 'Batch', render: p => studentViews.batch(p) },
     live: { l: 'Live class', render: p => studentViews.live(p) },
@@ -376,8 +378,10 @@ async function field(f) {
 }
 
 async function show(key, params) {
-  current = key;
   const v = VIEWS[role][key];
+  if (v.href) { location.href = v.href; return; }   // pages that live outside the dashboard, such as the AI Tutor
+  current = key;
+  if (!params) { try { history.replaceState(null, '', '#' + key); } catch (e) {} }  // lets a refresh or Back return to this screen
   say('');
   const navKey = ['batch', 'live', 'quiz'].includes(key) ? 'batches' : key;
   document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-current', String(b.dataset.v === navKey)));
@@ -451,12 +455,12 @@ async function start() {
   const offline = role === 'student' && p.student_mode === 'offline';
   profile = p;
   const NAV = {
-    student: offline ? ['home', 'batches', 'practice', 'fees'] : ['home', 'batches', 'practice', 'doubts'],
+    student: studentNav(offline),
     teacher: ['batches', 'live', 'quiz', 'attendance', 'doubts'],
     parent: ['overview', 'progress', 'fees', 'complaints']
   };
   const MENU = {
-    student: offline ? ['news', 'profile', 'account'] : ['profile', 'history', 'news', 'account'],
+    student: studentMenu(offline),
     teacher: ['students', 'lecture', 'video', 'notes', 'assignments', 'news', 'profile'],
     parent: [], admin: []
   };
@@ -469,7 +473,7 @@ async function start() {
   } else {
     NAV[role].forEach(k => $('#nav').append(h('button', { 'data-v': k, onclick: goTo(k) }, VIEWS[role][k].l)));
     const tabs = $('#tab-bar');
-    if (tabs && role === 'student') [['home', 'Home', 'home'], ['batches', 'Batches', 'book'], ['practice', 'Practice', 'pencil'], ['profile', 'Profile', 'user']]
+    if (tabs && role === 'student') STUDENT_TABS
       .forEach(([k, l, i]) => tabs.append(h('button', { 'data-v': k, onclick: goTo(k) }, icon(i), l)));
   }
   const list = $('#menu-list');
@@ -480,7 +484,9 @@ async function start() {
   $('#avatar').addEventListener('click', e => { e.stopPropagation(); list.hidden = !list.hidden; });
   document.addEventListener('click', () => { list.hidden = true; });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });
-  show(role === 'admin' ? 'home' : NAV[role][0]);
+  const wanted = decodeURIComponent(location.hash.slice(1));
+  const deep = VIEWS[role][wanted] && !VIEWS[role][wanted].href && !['batch', 'live', 'quiz'].includes(wanted) ? wanted : null;
+  show(deep || (role === 'admin' ? 'home' : NAV[role][0]));
 }
 
 // shell controls

@@ -3,11 +3,13 @@ import { el } from './ui/dom.js';
 import { icon } from './ui/icons.js';
 import { rupee, date, percent, firstName, initials } from './ui/format.js';
 import { batchCard, emptyState, ring, skeleton } from './ui/components.js';
+import { createQuiz } from './student-quiz.js';
 
 const BUCKET = 'lecture-videos';
 
 export function createStudentViews({ supabase, getUid, getProfile, say, go }) {
   const q = t => supabase.from(t);
+  const quizzes = createQuiz({ supabase, getUid, say, go });
   const rows = async (query) => { const { data, error } = await query; if (error) say(error.message); return data || []; };
 
   async function leaderboard(batchId) {
@@ -109,7 +111,7 @@ export function createStudentViews({ supabase, getUid, getProfile, say, go }) {
     const tabs = [['live', 'Live classes'], ['lectures', 'Recorded'], ['saved', 'Saved'], ['notes', 'Notes'], ['quizzes', 'Quizzes'], ['assignments', 'Assignments'], ['doubts', 'Doubts'], ['attendance', 'Attendance'], ['board', 'Leaderboard']];
     const body = el('div', {}, skeleton(2));
     const bar = el('div', { class: 'tabs', role: 'tablist' }, ...tabs.map(([k, l]) => el('button', { role: 'tab', 'aria-selected': String(k === tab), onclick: () => go('batch', { id, tab: k }) }, l)));
-    const renderers = { live: () => liveTab(id), lectures: () => lecturesTab(id, lesson), saved: () => savedTab(id), quizzes: () => quizzesTab(id), attendance: () => attendanceTab(id), notes: () => notesTab(id), assignments: () => assignmentsTab(id), doubts: () => doubtsTab(id), board: () => boardTab(id) };
+    const renderers = { live: () => liveTab(id), lectures: () => lecturesTab(id, lesson), saved: () => savedTab(id), quizzes: () => quizzes.list(id), attendance: () => attendanceTab(id), notes: () => notesTab(id), assignments: () => assignmentsTab(id), doubts: () => doubtsTab(id), board: () => boardTab(id) };
     renderers[tab]().then(n => body.replaceChildren(n));
     return el('div', {}, el('h1', {}, batch?.name || 'Batch'), el('p', { class: 'lede' }, ''), bar, body);
   }
@@ -215,76 +217,6 @@ export function createStudentViews({ supabase, getUid, getProfile, say, go }) {
       el('button', { class: 'ub-btn', type: 'button', onclick: async e => { await q('saved_lectures').delete().eq('lesson_id', s.lesson_id); e.target.closest('.row-item').remove(); } }, 'Remove'))));
   }
 
-  async function quizzesTab(id) {
-    const { data, error } = await supabase.rpc('my_quizzes', { b: id });
-    if (error) say(error.message);
-    const list = data || [];
-    if (!list.length) return emptyState('No quizzes yet', 'Quizzes are scored the moment you submit.');
-    const now = Date.now();
-    return el('div', { class: 'stack' }, ...list.map(z => {
-      const done = !!z.submitted_at, notOpen = z.opens_at && new Date(z.opens_at) > now, closed = z.closes_at && new Date(z.closes_at) < now;
-      return el('div', { class: 'card live-card' }, el('div', { class: 'grow' }, el('h3', {}, z.title), el('small', { class: 'num' }, `${z.questions} questions · ${z.total} marks · ${z.duration_min} min`)),
-        done ? el('span', { class: 'pill ok num' }, `${z.score} / ${z.total}`) : false,
-        done ? el('button', { class: 'ub-btn', type: 'button', onclick: () => go('quiz', { id: z.id, batch: id, result: true }) }, 'View result')
-          : notOpen ? el('span', { class: 'pill' }, 'Opens ' + clock(z.opens_at)) : closed ? el('span', { class: 'pill bad' }, 'Closed')
-          : el('button', { class: 'ub-btn primary', type: 'button', onclick: () => go('quiz', { id: z.id, batch: id }) }, 'Start quiz'));
-    }));
-  }
-
-  async function quizRun({ id, batch, result }) {
-    const back = () => go('batch', { id: batch, tab: 'quizzes' });
-    if (result) return quizResult(id, back);
-    const [{ data: z }, started] = await Promise.all([q('quizzes').select('title,duration_min').eq('id', id).single(), supabase.rpc('start_quiz', { qz: id })]);
-    if (started.error) return emptyState('You cannot start this quiz', started.error.message, { label: 'Back', run: back });
-    const { data: paper } = await supabase.rpc('quiz_paper', { qz: id });
-    if (!paper?.length) return emptyState('This quiz has no questions yet', 'Please check again later.', { label: 'Back', run: back });
-    const picks = {};
-    let i = 0, finished = false;
-    const deadline = new Date(started.data).getTime() + z.duration_min * 60000;
-    const timer = el('b', { class: 'num' }), body = el('div', { class: 'card' }), palette = el('div', { class: 'palette' });
-    async function submit() {
-      if (finished) return;
-      finished = true; clearInterval(tick);
-      const { error } = await supabase.rpc('submit_quiz', { qz: id, picks });
-      if (error) { say(error.message); return back(); }
-      go('quiz', { id, batch, result: true });
-    }
-    const tick = setInterval(() => {
-      if (!timer.isConnected) return clearInterval(tick);
-      const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
-      timer.textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
-      if (left === 0) submit();
-    }, 500);
-    function draw() {
-      const p = paper[i];
-      body.replaceChildren(el('small', { class: 'num' }, `Question ${i + 1} of ${paper.length} · ${p.marks} mark${p.marks > 1 ? 's' : ''}`), el('h2', {}, p.question),
-        el('div', { class: 'stack', role: 'radiogroup' }, ...p.options.map((o, k) => el('button', { class: 'choice', type: 'button', role: 'radio', 'aria-checked': String(picks[p.id] === k), onclick: () => { picks[p.id] = k; draw(); } }, o))),
-        el('div', { class: 'btn-row' }, el('button', { class: 'ub-btn', type: 'button', disabled: i === 0, onclick: () => { i--; draw(); } }, 'Previous'),
-          i < paper.length - 1 ? el('button', { class: 'ub-btn primary', type: 'button', onclick: () => { i++; draw(); } }, 'Next')
-            : el('button', { class: 'ub-btn primary', type: 'button', onclick: () => { if (confirm(`Submit now? You answered ${Object.keys(picks).length} of ${paper.length}.`)) submit(); } }, 'Submit quiz')));
-      palette.replaceChildren(...paper.map((q2, k) => el('button', { type: 'button', 'aria-current': String(k === i), class: picks[q2.id] != null ? 'done' : '', 'aria-label': 'Question ' + (k + 1), onclick: () => { i = k; draw(); } }, String(k + 1))));
-    }
-    draw();
-    return el('div', {}, el('div', { class: 'sec-head' }, el('h1', {}, z.title), el('span', { class: 'pill warn' }, 'Time left ', timer)), el('div', { class: 'quiz-grid' }, body, el('div', { class: 'card' }, el('h3', {}, 'Questions'), palette)));
-  }
-
-  async function quizResult(id, back) {
-    const { data, error } = await supabase.rpc('quiz_result', { qz: id });
-    if (error || !data?.length) return emptyState('No result yet', error?.message || 'Submit the quiz to see your result.', { label: 'Back', run: back });
-    const got = data.filter(r => r.is_correct).reduce((a, r) => a + r.marks, 0), total = data.reduce((a, r) => a + r.marks, 0);
-    const topics = {};
-    data.forEach(r => { const t = r.topic || 'General'; topics[t] ||= [0, 0]; topics[t][1]++; if (r.is_correct) topics[t][0]++; });
-    return el('div', {}, el('h1', {}, 'Your result'),
-      el('div', { class: 'stats' }, el('div', { class: 'stat' }, el('b', { class: 'num' }, `${got} / ${total}`), el('span', {}, 'Score')), el('div', { class: 'stat' }, el('b', { class: 'num' }, percent(got, total) + '%'), el('span', {}, 'Percentage')),
-        el('div', { class: 'stat' }, el('b', { class: 'num' }, `${data.filter(r => r.is_correct).length} of ${data.length}`), el('span', {}, 'Correct answers'))),
-      el('div', { class: 'sec-head' }, el('h2', {}, 'By topic')),
-      el('div', { class: 'card' }, Object.entries(topics).map(([t, [a, b]]) => el('div', { class: 'row-item' }, el('div', { class: 'grow' }, el('b', {}, t), el('div', { class: 'bar-track' }, el('i', { progress: percent(a, b) }))), el('span', { class: 'num' }, `${a}/${b}`)))),
-      el('div', { class: 'sec-head' }, el('h2', {}, 'Review')),
-      el('div', { class: 'card' }, data.map((r, k) => el('div', { class: 'row-item' }, el('div', { class: 'grow' }, el('b', { class: 'wrap' }, `${k + 1}. ${r.question}`),
-        el('small', {}, r.is_correct ? `Correct: ${r.options[r.correct_index]}` : `You chose ${r.your_pick != null ? r.options[r.your_pick] : 'nothing'}. Correct: ${r.options[r.correct_index]}`)), el('span', { class: 'pill ' + (r.is_correct ? 'ok' : 'bad') }, r.is_correct ? 'Correct' : 'Wrong')))),
-      el('p', {}, el('button', { class: 'ub-btn', type: 'button', onclick: back }, 'Back to quizzes')));
-  }
-
   async function attendanceTab(id) {
     const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
     const [{ data: classes }, watch, logins] = await Promise.all([supabase.rpc('my_attendance', { b: id }),
@@ -341,5 +273,5 @@ export function createStudentViews({ supabase, getUid, getProfile, say, go }) {
     return wrap;
   }
 
-  return { home, batches, batch: workspace, practice, live: liveRoom, quiz: quizRun };
+  return { home, batches, batch: workspace, practice, live: liveRoom, quiz: quizzes.run };
 }

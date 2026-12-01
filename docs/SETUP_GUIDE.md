@@ -7,7 +7,7 @@ This one guide takes you from the project folder to a live website with logins, 
 - offline-register.html: the UnBlurr Classroom admission page for reception iPads and computers.
 - student, teacher, parent and admin folders: the four portals.
 - css and js folders: styles and scripts. js/config/supabase.js is the only file you must edit.
-- supabase/migrations: the database setup files 001 to 005, run in order. supabase/functions: three server functions. supabase/seed.sql: optional demo batch.
+- supabase/migrations: migrations 001 to 010 (run in order; for an existing database with 001–007 already run, apply only 008–010). supabase/functions: three server-function sources. supabase/seed.sql: optional demo batch.
 - docs: these guides.
 
 ## The order of work
@@ -78,12 +78,12 @@ Supabase is the backend: it stores your data, handles logins and keeps files. Do
 3. In VS Code open `js/config/supabase.js` and paste them in place of PASTE_YOUR_PROJECT_URL and PASTE_YOUR_PUBLISHABLE_KEY.
 4. Never paste the service_role key anywhere in the project.
 
-## 3. Create the database (run three files, in this order, once each)
+## 3. Create or update the database (run each migration separately, in order)
 1. Open SQL Editor, then New query.
 2. Open `supabase/migrations/001_core.sql`, copy everything, paste, click Run. Wait for Success.
-3. Repeat with `002_portals.sql`, then `003_checkout.sql`, then `004_roles.sql` (run it alone as its own query), then `005_offline.sql`, then `006_educators.sql`, then `007_video_and_progress.sql`. Optionally run `supabase/seed.sql` for the demo XYZ Batch.
-4. Check Table Editor: you should see profiles, courses, batches, enrolments, contact_messages, batch_teachers, lessons, materials, announcements, doubts, site_settings.
-5. Check Storage: a bucket named course-banners should exist.
+3. Run `002_portals.sql`, `003_checkout.sql`, `004_roles.sql` (alone), `005_offline.sql`, `006_educators.sql`, and `007_video_and_progress.sql` one at a time.
+4. Then run `008_portal_features.sql`, `009_live_quiz_attendance.sql`, and `010_quiz_attendance_corrections.sql`, separately and in order. If 001–007 have already succeeded on this database, do not rerun them; apply only 008–010. Stop if a migration errors.
+5. Optionally run `supabase/seed.sql` after reviewing it. Verify the tables, functions, policies and Storage buckets in Supabase Dashboard rather than assuming they were created.
 
 ## 4. Sign-in settings
 1. Authentication, then Providers: keep Email on.
@@ -133,8 +133,8 @@ Always open the site with Live Server. Double-clicking the HTML files blocks the
 - new row violates row-level security: you are not an admin, or that action is not allowed for your role.
 - Banner not showing: check the file is JPG/PNG/WebP and under 2 MB, and the batch is Published.
 
-## 10. Not available yet
-Real online payments (card or UPI gateway), tests and assignments, live classes, the website editor. These need extra setup and are planned next.
+## 10. Pre-launch testing
+This ZIP includes payment Edge Function source files and migrations for quiz, attendance and live-class features, but their presence does not mean they are deployed or verified. Deploy the functions, configure secrets, and test RLS, storage access, role permissions, registration, payments/webhooks, quiz submission, attendance and receipts in the actual Supabase project. The AI Tutor UI is demo-only until its backend is connected.
 
 # Part C: Classroom admissions, payments and messages
 
@@ -199,19 +199,19 @@ If neither WhatsApp nor SMS is configured, the kiosk shows the new passwords on 
 3. Pay a test instalment with Razorpay test mode and download the receipt.
 
 ## 10. Not built yet
-Automatic quiz scoring, attendance, progress reports and live classes. Delivery by WhatsApp and SMS, Razorpay and the kiosk lock-down have not been tested against real accounts: test each before opening to families.
+Any feature not verified on the live project must be treated as untested. In particular, test quiz/attendance RPCs, WhatsApp/SMS delivery, Razorpay webhook processing, kiosk flows and portal permissions before opening to families.
 
 # Go-live checklist
 
 Tick every line before announcing the website.
 1. js/config/supabase.js contains only your Supabase URL and the publishable key. No secret key anywhere.
 2. In robots.txt and sitemap.xml replace YOUR-DOMAIN with your real domain.
-3. SQL files 001, 002, 003, 004 (alone), 005, 006 and 007 have all run without errors. Table Editor shows every table with RLS on.
+3. SQL migrations 001–010 are complete as appropriate for this database; verify required tables, functions and RLS policies directly in Supabase. For a database where 001–007 were previously applied, the update sequence is 008, 009, 010.
 4. You are admin (role SQL from Part B, step 5). Admin panel opens.
 5. Supabase Authentication: Site URL and Redirect URLs use your live address. Custom SMTP is set so emails are not limited.
 6. Fee settings saved (fee, discounts, kiosk key). One offline batch and at least one online batch are Published.
-7. Server functions deployed and every secret set (SITE_URL, Razorpay, WhatsApp, Twilio).
-8. WhatsApp template approved. Razorpay switched from Test to Live keys, webhook added with order.paid.
+7. Edge Functions deployed and required secrets configured in Supabase. Confirm the deployed versions and test them; do not store secrets in the frontend or GitHub.
+8. Test Razorpay payments and webhook processing in Test mode first; switch to Live only after verification and webhook configuration.
 9. Privacy, Terms and Refund pages reviewed by a legal professional and the refund rules written.
 10. Real content added: teachers, batch banners, lectures, practice, contact details, educator profiles.
 11. Full test with a dummy family: kiosk admission, student login with ID, parent login with ID, instalment payment, receipt download, complaint.

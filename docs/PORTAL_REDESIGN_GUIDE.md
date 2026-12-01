@@ -41,3 +41,10 @@ Limit to know about: for Zoom or Meet links, time is counted while the UnBlurr c
 
 ## Not done yet
 Goodies store, pop-ups and carousel, admin tables with side drawers, a screen to correct attendance by hand. Teacher and parent portals use the new shell and navigation, but their data is still shown as styled lists. Seat limit and offer end date are columns on `batches`; set them in the Supabase Table editor until a form field is added.
+
+## AI Tutor and Quiz (added)
+- `ai-tutor.html` (root) is the AI Tutor page. It uses the same header, nav and theme as the student portal; only the chat window and the Written / Chat / Voice switcher are in the body. Files: `css/ai-tutor.css`, `js/ai-tutor.js` (chat + demo answers + MathJax), `js/ai-shell.js` (header, nav, sign-in check).
+- The nav links for the student portal live in `js/student-nav.js`, so the portal and the AI Tutor page always match.
+- On phones the page is pinned to the visible screen (`visualViewport`), so the keyboard pushes the input up instead of covering it.
+- Quizzes: `js/student-quiz.js` + `css/quiz.css` (start screen, timed exam, palette, mark for review, result with topic breakdown). Teachers still create quizzes in the admin panel; nothing in the database changed.
+- The Myelin logo is `assets/images/myelin-ai.svg`. Replace it with your own file of the same name to change it.

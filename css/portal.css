@@ -61,7 +61,7 @@ body[data-role] { display: block; background: var(--bg); }
   .a-shell { grid-template-columns: 1fr; }
   .a-side { position: fixed; inset: 4rem 0 0 0; height: auto; z-index: 35; transform: translateX(-100%); transition: transform .2s; }
   .a-side.open { transform: none; }
-  .p-tab-bar { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; inset: auto 0 0 0; background: var(--card); border-top: 1px solid var(--card-line); padding-bottom: env(safe-area-inset-bottom); z-index: 30; }
+  .p-tab-bar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; inset: auto 0 0 0; background: var(--card); border-top: 1px solid var(--card-line); padding-bottom: env(safe-area-inset-bottom); z-index: 30; }
   .p-tab-bar button { display: grid; justify-items: center; gap: 2px; min-height: 3.5rem; padding: .4rem 0; border: 0; background: none; color: var(--ink-2); font: 600 .7rem var(--font-body); cursor: pointer; }
   .p-tab-bar button[aria-current="true"] { color: var(--accent-text); }
   .p-tab-bar svg { width: 1.4rem; height: 1.4rem; }
