@@ -233,7 +233,7 @@ function keepTypingTokenVisible(token, messageElement) {
   const viewportRect = aiChatBody.getBoundingClientRect();
   const targetRect = target.getBoundingClientRect();
   const topInset = 18;
-  const bottomInset = 120;
+  const bottomInset = 180;
 
   if (targetRect.bottom > viewportRect.bottom - bottomInset) {
     aiChatBody.scrollTop +=
@@ -4594,7 +4594,7 @@ function generateDemoResponse(userMessage) {
     matchesDemoPhrase(message, "x^2 - 5x + 6")
   ) {
     return `
-      <p>Hi Meezan! 😊 Aaj hum <strong>Quadratic Equation (Dwighat Samikaran)</strong> ko bilkul aasan bhasha mein samjhenge.</p>
+      <p>Hi Nafis! 😊 Aaj hum <strong>Quadratic Equation (Dwighat Samikaran)</strong> ko bilkul aasan bhasha mein samjhenge.</p>
 
       <p>Tension mat lo! Hum ek example ko step by step solve karenge, jisse tum exam mein bhi isi tarah ke questions kar sako.</p>
 
@@ -4729,7 +4729,7 @@ function generateDemoResponse(userMessage) {
     <h2>🎯 Class 10 ke Baad Kya Karein?</h2>
 
     <p>
-      Hello Meezan! 😊 Agar tum Class 10 complete kar rahe ho,
+      Hello Nafis Reza! 😊 Agar tum Class 10 complete kar rahe ho,
       toh tumhare mind mein bhi ye questions honge:
       IIT kaise jaayein? Doctor kaise banein? UPSC kya hai?
       CA kaise banein? NDA join kaise karein?
