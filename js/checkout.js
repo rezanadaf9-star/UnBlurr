@@ -32,16 +32,15 @@ async function start() {
   btn.textContent = free ? 'Continue with ₹0' : 'Reserve my seat for 24 hours';
   const out = document.createElement('p'); out.setAttribute('role', 'status');
   btn.addEventListener('click', async () => {
-    btn.disabled = true;
+    btn.disabled = true; btn.classList.add('is-loading');
     const { error } = await supabase.rpc(free ? 'enrol_free' : 'reserve_seat', { b: b.id });
-    if (error) { out.textContent = error.message; btn.disabled = false; return; }
-    out.textContent = free ? 'You are enrolled! Opening your portal...' : 'Seat reserved for 24 hours.';
-    setTimeout(() => location.assign('student/dashboard.html'), 1200);
+    if (error) { out.textContent = error.message; btn.disabled = false; btn.classList.remove('is-loading'); return; }
+    location.replace('student/dashboard.html#home');
   });
   if (free) box.append(note, btn, out);
   else {
     const payBtn = document.createElement('button'); payBtn.className = 'btn btn-primary'; payBtn.textContent = 'Pay now';
-    payBtn.addEventListener('click', () => pay({ batch_id: b.id }, () => { out.textContent = 'Payment received. Opening your portal...'; setTimeout(() => location.assign('student/dashboard.html'), 3000); }).catch(e => { out.textContent = e.message; }));
+    payBtn.addEventListener('click', () => pay({ batch_id: b.id }, () => { out.textContent = 'Payment received. Opening your dashboard...'; setTimeout(() => location.replace('student/dashboard.html#home'), 1500); }).catch(e => { out.textContent = e.message; }));
     btn.className = 'btn btn-ghost'; box.append(note, payBtn, btn, out);
   }
 }

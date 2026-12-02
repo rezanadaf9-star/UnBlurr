@@ -1,7 +1,7 @@
 // Login with Supabase: email or ID + password, or a one-time code by email or SMS.
 // The screen switching lives in js/login-ui.js. Codes need the Supabase settings in the setup guide.
 import { supabase, configured } from './config/supabase.js';
-import { goHome } from './auth.js';
+import { goHome } from './auth.js';   // also links Log in <-> Create account with the same ?next=
 
 const st = window.UB_LOGIN;
 const f = document.getElementById('login-form');
@@ -27,7 +27,7 @@ function friendly(e) {
 f.addEventListener('submit', async e => {
   e.preventDefault();
   if (!configured) { status.textContent = 'Supabase is not set up yet. See the setup guide.'; return; }
-  submit.disabled = true; const label = submit.textContent; submit.textContent = 'Logging in...'; status.textContent = '';
+  submit.disabled = true; submit.classList.add('is-loading'); submit.setAttribute('aria-busy', 'true'); status.textContent = '';
   try {
     const raw = val('email').toLowerCase();
     const isId = st.tab === 'email' && !raw.includes('@') && /^ub[sp]\d{2}-\d{4}$/.test(raw);
@@ -44,13 +44,14 @@ f.addEventListener('submit', async e => {
       if (!res.error) {
         st.sent = true; st.render();
         status.textContent = st.tab === 'email' ? 'We emailed you a code. Enter it below.' : 'We sent you an SMS code. Enter it below.';
-        submit.disabled = false; return;
+        submit.disabled = false; submit.classList.remove('is-loading'); submit.removeAttribute('aria-busy'); return;
       }
     } else {
       res = await supabase.auth.verifyOtp(st.tab === 'email' ? { email, token: val('code'), type: 'email' } : { phone, token: val('code'), type: 'sms' });
     }
     if (res.error) throw res.error;
     await goHome(res.data.user.id);
+    return;                                           // the spinner keeps going while the page changes
   } catch (err) { status.textContent = friendly(err); }
-  submit.disabled = false; submit.textContent = label;
+  submit.disabled = false; submit.classList.remove('is-loading'); submit.removeAttribute('aria-busy');
 });

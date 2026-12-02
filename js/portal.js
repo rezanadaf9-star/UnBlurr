@@ -3,12 +3,11 @@
 // Real protection is Row Level Security in the database; this file only shows the screens.
 import { supabase, configured } from './config/supabase.js';
 import { pay } from './pay.js';
-import { createStudentViews } from './student-views.js';
 import { el as h } from './ui/dom.js';
 import { icon } from './ui/icons.js';
 import { emptyState } from './ui/components.js';
+import { createQuizBuilder } from './quiz-builder.js';
 import { initials, date } from './ui/format.js';
-import { STUDENT_LABELS, studentNav, studentMenu, STUDENT_TABS, AI_TUTOR_URL } from './student-nav.js';
 
 const role = document.body.dataset.role;      // student | teacher | admin
 const $ = s => document.querySelector(s);
@@ -115,7 +114,7 @@ const B = { n: 'batch_id', l: 'Batch', t: 'select' };
 const videoView = {
   l: 'Upload video',
   note: 'Upload a short MP4 (a demo of 3 to 5 minutes works well). Keep it under 50 MB. Students of the batch watch it under Lectures.',
-  fields: [{ ...B, opts: taught }, { n: 'title', l: 'Title' }, { n: 'video', l: 'Video file (MP4, WebM or MOV)', t: 'file', accept: 'video/mp4,video/webm,video/quicktime' }],
+  fields: [{ ...B, opts: taught }, { n: 'title', l: 'Title' }, { n: 'subject', l: 'Subject (for example Maths)', opt: 1 }, { n: 'video', l: 'Video file (MP4, WebM or MOV)', t: 'file', accept: 'video/mp4,video/webm,video/quicktime' }],
   save: async v => {
     const f = v.video;
     if (!f || !f.size) return { error: { message: 'Choose a video file.' } };
@@ -125,7 +124,7 @@ const videoView = {
     const path = `${v.batch_id}/${crypto.randomUUID()}-${f.name.replace(/[^\w.-]/g, '_')}`;
     const up = await supabase.storage.from(BUCKET).upload(path, f, { contentType: f.type });
     if (up.error) return up;
-    const r = await q('lessons').insert({ batch_id: v.batch_id, title: v.title, video_path: path });
+    const r = await q('lessons').insert({ batch_id: v.batch_id, title: v.title, subject: nul(v.subject), video_path: path });
     if (r.error) await supabase.storage.from(BUCKET).remove([path]);
     return r;
   },
@@ -141,30 +140,9 @@ const liveView = {
   list: () => rows('live_classes', 'title,starts_at,duration_min,batches(name)', c => `${c.title} · ${c.batches?.name} · ${new Date(c.starts_at).toLocaleString('en-GB')} · ${c.duration_min} min`, r => r.order('starts_at', { ascending: false }))
 };
 
-// One question per line: Question | Option A | Option B | Option C | Option D | Correct letter | Marks | Topic
-const quizView = {
-  l: 'Quizzes',
-  note: 'Add one question per line, in this order: Question | A | B | C | D | correct letter | marks | topic. Students are scored automatically when they submit.',
-  fields: [{ ...B, opts: taught }, { n: 'title', l: 'Quiz title' }, { n: 'duration_min', l: 'Time allowed (minutes)', t: 'number' },
-    { n: 'opens_at', l: 'Opens at', t: 'datetime-local', opt: 1 }, { n: 'closes_at', l: 'Closes at', t: 'datetime-local', opt: 1 }, { n: 'questions', l: 'Questions', t: 'textarea', max: 12000 }],
-  save: async v => {
-    const parsed = [];
-    for (const [i, line] of v.questions.split('\n').map(x => x.trim()).filter(Boolean).entries()) {
-      const c = line.split('|').map(x => x.trim());
-      const correct = 'ABCD'.indexOf((c[5] || '').toUpperCase());
-      if (c.length < 6 || c.slice(0, 5).some(x => !x) || correct < 0) return { error: { message: `Line ${i + 1} is not in the format Question | A | B | C | D | correct letter.` } };
-      parsed.push({ position: i + 1, question: c[0], options: c.slice(1, 5), correct_index: correct, marks: Number(c[6]) || 1, topic: c[7] || null });
-    }
-    if (!parsed.length) return { error: { message: 'Add at least one question.' } };
-    const iso = x => (x ? new Date(x).toISOString() : null);
-    const made = await q('quizzes').insert({ batch_id: v.batch_id, title: v.title, duration_min: Math.round(Number(v.duration_min)), opens_at: iso(v.opens_at), closes_at: iso(v.closes_at), total_marks: parsed.reduce((a, x) => a + x.marks, 0) }).select('id').single();
-    if (made.error) return made;
-    const r = await q('quiz_questions').insert(parsed.map(x => ({ ...x, quiz_id: made.data.id })));
-    if (r.error) await q('quizzes').delete().eq('id', made.data.id);
-    return r;
-  },
-  list: () => rows('quizzes', 'title,duration_min,total_marks,batches(name)', z => `${z.title} · ${z.batches?.name} · ${z.total_marks} marks · ${z.duration_min} min`)
-};
+// Quiz builder: details, questions typed in or uploaded from Excel / CSV, then one safe "create" step. See js/quiz-builder.js.
+const quizBuilder = createQuizBuilder({ supabase, say, batchOptions: () => taught() });
+const quizView = { l: 'Quizzes', render: () => quizBuilder.render() };
 
 // Attendance, time spent, last login and quiz average per student. Teachers see their batches, parents their children.
 async function attendanceReport() {
@@ -213,7 +191,6 @@ const profileView = {
   list: () => rows('profiles', 'full_name,email,phone,class_level,login_code', x => `${x.full_name} · ${x.email} · ${x.phone || 'no phone'} · class ${x.class_level ?? '-'}${x.login_code ? ' · ID ' + x.login_code : ''}`, r => r.eq('id', uid))
 };
 
-const studentViews = createStudentViews({ supabase, getUid: () => uid, getProfile: () => profile, say, go: (k, p) => show(k, p) });
 const VIEWS = {
   parent: {
     overview: { l: 'My child', list: async () => [
@@ -224,50 +201,16 @@ const VIEWS = {
     complaints: { l: 'Complaints', fields: [{ n: 'student_id', l: 'About which child', t: 'select', opts: children }, { n: 'subject', l: 'Subject' }, { n: 'body', l: 'Details', t: 'textarea' }],
       save: v => q('complaints').insert(v), list: () => rows('complaints', 'subject,status,created_at', c => `${c.subject} · ${c.status} · ${new Date(c.created_at).toLocaleDateString()}`) }
   },
-  student: {
-    home: { l: 'Home', render: () => studentViews.home(), _old: async () => {
-      const [b, l, m, d, a, done] = await Promise.all([count('enrolments', r => r.eq('status', 'active')), count('lessons'), count('materials'), count('doubts', r => r.is('answer', null)), count('assignments'), count('lesson_progress')]);
-      const latest = await rows('lessons', LESSON_COLS, x => lessonNode(x, null), r => r.limit(3));
-      const news = await rows('announcements', 'title,body', x => `Announcement: ${x.title}. ${x.body}`, r => r.limit(3));
-      return [`Active batches: ${b}`, `Lectures completed: ${done} of ${l}`, `Study material: ${m} · Assignments: ${a}`, `Doubts waiting for a reply: ${d}`,
-        ...(latest.length ? [el('b', {}, 'Continue learning'), ...latest] : []), ...news];
-    } },
-    ai: { l: 'AI Tutor', href: AI_TUTOR_URL.fromPortal },
-    batches: { l: 'My batches', render: () => studentViews.batches() },
-    batch: { l: 'Batch', render: p => studentViews.batch(p) },
-    live: { l: 'Live class', render: p => studentViews.live(p) },
-    quiz: { l: 'Quiz', render: p => studentViews.quiz(p) },
-    lectures: { l: 'Lectures', list: lessonList },
-    notes: { l: 'Notes', list: matList() },
-    news: { l: 'Announcements', list: newsList },
-    doubts: { l: 'Doubts', fields: [{ ...B, opts: myBatches }, { n: 'question', l: 'Your question', t: 'textarea' }],
-      save: v => q('doubts').insert({ batch_id: v.batch_id, question: v.question }),
-      list: () => rows('doubts', 'question,answer', d => `Q: ${d.question} — ${d.answer ? 'A: ' + d.answer : 'waiting for your teacher'}`) },
-    practice: { l: 'Practice', render: () => studentViews.practice() },
-    quizzes: { l: 'Quizzes', note: 'Quiz links your teachers add appear here. Automatic scoring is coming later.', list: matList('quiz') },
-    assignments: { l: 'Assignments', list: assignList },
-    fees: { l: 'Fees', list: feesList },
-    history: { l: 'Purchase history', list: () => rows('payments', 'amount,status,created_at,batches(name)', x => `₹${Number(x.amount).toLocaleString('en-IN')} · ${x.batches?.name || 'Fee instalment'} · ${x.status} · ${new Date(x.created_at).toLocaleDateString()}`) },
-    profile: profileView,
-    account: { l: 'Phone login', note: 'Verify your mobile number once to log in with an SMS code. Needs the SMS setup from the guide.',
-      fields: [{ n: 'phone', l: 'Mobile number', t: 'tel' }, { n: 'code', l: 'Code from SMS (leave empty to receive a code)', opt: 1 }],
-      save: async v => {
-        const phone = normPhone(v.phone);
-        if (!phone) return { error: { message: 'Enter a 10-digit mobile number.' } };
-        if (!v.code) { const r = await supabase.auth.updateUser({ phone }); return r.error ? r : { error: { message: 'Code sent. Type it above and press Save.' } }; }
-        return supabase.auth.verifyOtp({ phone, token: v.code.trim(), type: 'phone_change' });
-      } }
-  },
   teacher: {
     live: liveView, quiz: quizView, attendance: { l: 'Attendance', render: attendanceReport },
     batches: { l: 'My batches', list: () => rows('batch_teachers', 'batches(name,start_date)', e => e.batches?.name, r => r.order('batch_id')) },
     students: { l: 'My students', list: () => rows('enrolments', 'status,profiles(full_name,class_level),batches(name)', e => `${e.profiles?.full_name} · Class ${e.profiles?.class_level ?? '-'} · ${e.batches?.name} · ${e.status}`) },
     video: videoView,
-    lecture: { l: 'Add lecture', fields: [{ ...B, opts: taught }, { n: 'title', l: 'Title' }, { n: 'video_url', l: 'Video link (https://...)', t: 'url' }],
-      save: v => q('lessons').insert(v), list: lessonList },
+    lecture: { l: 'Add lecture', fields: [{ ...B, opts: taught }, { n: 'title', l: 'Title' }, { n: 'subject', l: 'Subject (for example Maths)', opt: 1 }, { n: 'video_url', l: 'Video link (YouTube or https://...)', t: 'url' }, { n: 'description', l: 'About this lecture', t: 'textarea', opt: 1 }],
+      save: v => q('lessons').insert({ ...v, subject: nul(v.subject), description: nul(v.description) }), list: lessonList },
     notes: { l: 'Add notes', fields: [{ ...B, opts: taught }, { n: 'kind', l: 'Type', t: 'select', opts: async () => [['notes', 'Notes'], ['practice', 'Practice'], ['quiz', 'Quiz link']] }, { n: 'title', l: 'Title' }, { n: 'url', l: 'File link (https://...)', t: 'url' }],
       save: v => q('materials').insert(v), list: matList('notes') },
-    assignments: { l: 'Assignments', fields: [{ ...B, opts: taught }, { n: 'title', l: 'Title' }, { n: 'details', l: 'Details', t: 'textarea', opt: 1 }, { n: 'due_date', l: 'Due date', t: 'date', opt: 1 }],
+    assignments: { l: 'Assignments & homework', fields: [{ ...B, opts: taught }, { n: 'kind', l: 'Type', t: 'select', opts: async () => [['assignment', 'Assignment'], ['homework', 'Homework'], ['weekly', 'Weekly questions'], ['practice', 'Practice questions']] }, { n: 'title', l: 'Title' }, { n: 'details', l: 'Details', t: 'textarea', opt: 1 }, { n: 'link_url', l: 'Link to the questions or file (https://...)', t: 'url', opt: 1 }, { n: 'due_date', l: 'Due date', t: 'date', opt: 1 }],
       save: v => q('assignments').insert(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, nul(x)]))), list: assignList },
     news: { l: 'Announce', fields: [{ ...B, opts: taught }, { n: 'title', l: 'Title' }, { n: 'body', l: 'Message', t: 'textarea' }],
       save: v => q('announcements').insert(v), list: newsList },
@@ -448,19 +391,17 @@ async function start() {
   if (!session) return location.replace('../login.html');
   uid = session.user.id;
   const { data: p } = await q('profiles').select('full_name,role,student_mode,login_code').eq('id', uid).single();
-  const allowed = { student: ['student', 'teacher', 'staff', 'admin'], teacher: ['teacher', 'admin'], admin: ['admin', 'staff'], parent: ['parent', 'admin'] }[role];
+  const allowed = { teacher: ['teacher', 'admin'], admin: ['admin', 'staff'], parent: ['parent', 'admin'] }[role];
   if (!p || !allowed.includes(p.role)) return location.replace('../index.html');
   supabase.rpc('log_login');
   setInterval(() => { if (document.visibilityState === 'visible') supabase.rpc('heartbeat', { p_kind: 'portal', p_ref: null, p_batch: null, p_secs: 60 }); }, 60000);
   const offline = role === 'student' && p.student_mode === 'offline';
   profile = p;
   const NAV = {
-    student: studentNav(offline),
     teacher: ['batches', 'live', 'quiz', 'attendance', 'doubts'],
     parent: ['overview', 'progress', 'fees', 'complaints']
   };
   const MENU = {
-    student: studentMenu(offline),
     teacher: ['students', 'lecture', 'video', 'notes', 'assignments', 'news', 'profile'],
     parent: [], admin: []
   };
@@ -473,8 +414,6 @@ async function start() {
   } else {
     NAV[role].forEach(k => $('#nav').append(h('button', { 'data-v': k, onclick: goTo(k) }, VIEWS[role][k].l)));
     const tabs = $('#tab-bar');
-    if (tabs && role === 'student') STUDENT_TABS
-      .forEach(([k, l, i]) => tabs.append(h('button', { 'data-v': k, onclick: goTo(k) }, icon(i), l)));
   }
   const list = $('#menu-list');
   list.append(h('p', { class: 'menu-who' }, `${p.full_name || session.user.email}`));

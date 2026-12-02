@@ -1,0 +1,21 @@
+/* Quiz builder (admin and teacher dashboards). */
+.qb { display: grid; gap: var(--s3); max-width: 62rem; }
+.qb-card { padding: var(--s4); } .qb-card h2 { margin: 0 0 var(--s3); font-size: 1.15rem; }
+.qb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 var(--s3); }
+.qb-hint { color: var(--ink-3); font-weight: 400; }
+.qb-pane { display: grid; gap: var(--s1); }
+.qb-hi { margin: 0 0 var(--s3); border: 1px dashed var(--card-line); border-radius: var(--r-md); padding: .4rem var(--s3) var(--s2); } .qb-hi summary { min-height: 2.6rem; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.qb-format { padding: var(--s3); border-radius: var(--r-md); background: var(--hover); margin-bottom: var(--s3); } .qb-format p { margin: .4rem 0; color: var(--ink-2); }
+.qb-cols { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: .5rem 0; padding: 0; counter-reset: c; }
+.qb-cols li { counter-increment: c; padding: .35rem .7rem; border-radius: 99px; background: var(--card); border: 1px solid var(--card-line); font-size: .85rem; } .qb-cols li::before { content: counter(c, upper-alpha) ". "; font-weight: 800; color: var(--accent-text); }
+.qb-drop { display: grid; justify-items: center; gap: .5rem; padding: var(--s4); border: 2px dashed var(--card-line); border-radius: var(--r-lg); cursor: pointer; text-align: center; color: var(--ink-2); }
+.qb-drop:hover { border-color: var(--accent-text); } .qb-drop svg { width: 2rem; height: 2rem; color: var(--accent-text); } .qb-drop input { max-width: 100%; }
+.qb-errors { margin: var(--s2) 0 0; padding-inline-start: 1.1rem; color: var(--bad); font-size: .88rem; display: grid; gap: .2rem; } .qb-errors:empty { display: none; }
+.qb-list { display: grid; gap: var(--s2); margin: var(--s3) 0; }
+.qb-q { display: flex; align-items: flex-start; gap: var(--s2); flex-wrap: wrap; padding: .7rem .8rem; border: 1px solid var(--card-line); border-radius: var(--r-md); }
+.qb-q .grow { flex: 1 1 14rem; display: grid; gap: .2rem; } .qb-q small { color: var(--ink-2); overflow-wrap: anywhere; } .qb-q small.ok { color: var(--ok); }
+.qb-n { flex: none; width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: 50%; background: var(--hover); font-weight: 700; font-size: .85rem; }
+.qb-q .ub-btn { min-height: 2.4rem; padding: 0 .8rem; }
+.qb-sum { margin: 0 0 var(--s2); font-weight: 600; color: var(--accent-text); }
+.qb-go { min-height: 3rem; padding-inline: 1.6rem; }
+.qb-h2 { font-size: 1.15rem; margin: var(--s4) 0 var(--s2); }

@@ -4,14 +4,28 @@ window.UB_AUTH_READY = true;
 
 const HOME = { student: 'student/dashboard.html', teacher: 'teacher/dashboard.html', parent: 'parent/dashboard.html', staff: 'admin/dashboard.html', admin: 'admin/dashboard.html' };
 
+// Only same-site relative paths are allowed as the page to return to after signing in.
+export function safeNext() {
+  const next = new URLSearchParams(location.search).get('next');
+  return next && /^[\w\-./?=&%#]+$/.test(next) && !next.includes('..') && !next.startsWith('/') && !/^[a-z]+:/i.test(next) ? next : null;
+}
+// Keeps the page the student wanted (for example the checkout) when they move between Log in and Create account.
+export function carryNext() {
+  const next = new URLSearchParams(location.search).get('next');
+  if (!next) return;
+  document.querySelectorAll('a[href="login.html"], a[href="register.html"]').forEach(a => { a.href = a.getAttribute('href') + '?next=' + encodeURIComponent(next); });
+}
+carryNext();
+
+// Shows a spinner on the button while working. On success the page moves on, so the spinner just keeps going until it does.
 async function run(form, work) {
   const out = form.querySelector('.form-status');
   const btn = form.querySelector('button[type=submit]');
   if (!configured) { out.textContent = 'Supabase is not set up yet. See docs/SETUP_GUIDE.md.'; return; }
-  btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = form.dataset.auth === 'login' ? 'Logging in...' : 'Please wait...'; out.textContent = '';
+  btn.disabled = true; btn.classList.add('is-loading'); btn.setAttribute('aria-busy', 'true'); out.textContent = '';
   try { out.textContent = (await work(Object.fromEntries(new FormData(form)))) || ''; }
   catch (err) { out.textContent = err.message; }
-  btn.disabled = false; btn.textContent = btn.dataset.label;
+  if (!out.dataset.done && !btn.dataset.redirecting) { btn.disabled = false; btn.classList.remove('is-loading'); btn.removeAttribute('aria-busy'); }
 }
 
 const handlers = {
@@ -27,14 +41,11 @@ const handlers = {
     if (!session) session = (await supabase.auth.signInWithPassword({ email: v.email, password: v.password })).data.session;
     if (!session) throw new Error('Your account was created but we could not log you in. Please use the Log in page.');
     if (offline) {
-      await supabase.from('contact_messages').insert({ name: v.name, email: v.email, phone: v.phone,
+      supabase.from('contact_messages').insert({ name: v.name, email: v.email, phone: v.phone,
         message: 'Offline admission enquiry from sign-up. Class ' + v.class + '. Please call the family to complete the registration.' });
-      document.querySelector('.form-status').textContent = 'Enquiry received. Our team will contact you for the other details. Taking you to your dashboard...';
-      await new Promise(r => setTimeout(r, 1800));
-    } else {
-      document.querySelector('.form-status').textContent = 'Account created. Opening your dashboard...';
     }
-    location.assign('student/dashboard.html');
+    document.querySelector('[type=submit]').dataset.redirecting = '1';
+    location.replace(safeNext() || 'student/dashboard.html');
   },
   async login(v) {
     const { data, error } = await supabase.auth.signInWithPassword({ email: v.email, password: v.password });
@@ -63,6 +74,6 @@ document.querySelectorAll('form[data-auth]').forEach(f =>
 // After any successful login: go to ?next=... if given, else to the right portal for the role.
 export async function goHome(userId) {
   const { data: p } = await supabase.from('profiles').select('role').eq('id', userId).single();
-  const next = new URLSearchParams(location.search).get('next');
-  location.assign(next && /^[\w\-.?=&%]+$/.test(next) ? next : (HOME[p?.role] || HOME.student));
+  document.querySelector('[type=submit]')?.setAttribute('data-redirecting', '1');
+  location.replace(safeNext() || HOME[p?.role] || HOME.student);
 }

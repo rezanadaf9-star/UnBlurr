@@ -21,6 +21,17 @@ const PATHS = {
   check: 'M5 12.5l4.5 4.5L19 7',
   x: 'M6 6l12 12M18 6L6 18',
   list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  bookmark: 'M6 3h12v18l-6-4-6 4z',
+  chat: 'M4 5h16v11H9l-5 4z',
+  trophy: 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v2a3 3 0 0 0 4 3M16 6h4v2a3 3 0 0 1-4 3M12 14v4M8 20h8',
+  chevR: 'M9 6l6 6-6 6',
+  back: 'M15 6l-6 6 6 6',
+  file: 'M7 3h7l4 4v14H7zM14 3v4h4',
+  logout: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
+  send: 'M4 12l16-8-6 16-3-7z',
+  arrowR: 'M5 12h14M13 6l6 6-6 6',
+  arrowL: 'M19 12H5M11 6l-6 6 6 6',
   spark: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z'
 };
 export function icon(name) {
