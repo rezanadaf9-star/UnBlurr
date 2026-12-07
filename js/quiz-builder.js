@@ -34,11 +34,30 @@ export function parseRow(r, n) {
   return { q };
 }
 
+
+// A small picture of the sheet the admin should upload: columns A to G.
+function sheetPreview() {
+  const head = ['Question', 'Option A', 'Option B', 'Option C', 'Option D', 'Correct', 'Explanation'];
+  const row = ['What is the SI unit of force?', 'Joule', 'Newton', 'Watt', 'Pascal', 'B', 'Force is measured in newtons.'];
+  return el('div', { class: 'qb-sheet', role: 'img', 'aria-label': 'Sheet layout: A question, B to E options, F correct option, G explanation' },
+    el('table', {}, el('thead', {}, el('tr', {}, ...head.map((_, i) => el('th', {}, 'ABCDEFG'[i])))),
+      el('tbody', {}, el('tr', {}, ...head.map(t => el('td', { class: 'hd' }, t))), el('tr', {}, ...row.map(t => el('td', {}, t))))));
+}
+
 async function readSheet(file) {
   const mod = await import('https://esm.sh/xlsx@0.18.5');
   const X = mod.default || mod;
   const wb = /\.csv$/i.test(file.name) ? X.read(await file.text(), { type: 'string' }) : X.read(await file.arrayBuffer(), { type: 'array' });
   return X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' });
+}
+
+
+function dropZone(fileIn) {
+  const z = el('label', { class: 'qb-drop' }, icon('file'), el('span', {}, 'Choose an Excel or CSV file'), el('small', { class: 'qb-hint' }, 'or drag and drop it here'), fileIn);
+  ['dragenter', 'dragover'].forEach(t => z.addEventListener(t, e => { e.preventDefault(); z.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(t => z.addEventListener(t, e => { e.preventDefault(); z.classList.remove('over'); }));
+  z.addEventListener('drop', e => { if (e.dataTransfer?.files?.length) { fileIn.files = e.dataTransfer.files; fileIn.dispatchEvent(new Event('change')); } });
+  return z;
 }
 
 export function createQuizBuilder({ supabase, say, batchOptions }) {
@@ -61,7 +80,7 @@ export function createQuizBuilder({ supabase, say, batchOptions }) {
       neg: el('input', { name: 'neg', type: 'number', min: 0, step: 0.25, value: 0, required: true })
     };
     const L = (t, input, hint) => el('label', {}, t, input, hint ? el('small', { class: 'qb-hint' }, hint) : false);
-    const details = el('section', { class: 'card qb-card' }, el('h2', {}, '1. Quiz details'),
+    const details = el('section', { class: 'card qb-card' }, el('h2', {}, 'Quiz details'),
       el('div', { class: 'qb-grid' }, L('Batch', batchSel), L('Quiz title', f.title), L('Time allowed (minutes)', f.duration),
         L('Marks for a right answer', f.pos), L('Marks taken off for a wrong answer', f.neg, 'Use 0 for no negative marking. Example: 0.25'),
         L('Opens at', f.opens, 'Leave empty to open right away'), L('Closes at', f.closes, 'Leave empty for no closing time')),
@@ -115,10 +134,10 @@ export function createQuizBuilder({ supabase, say, batchOptions }) {
     });
     const upload = el('div', { class: 'qb-pane' },
       el('div', { class: 'qb-format' }, el('b', {}, 'File format'), el('p', {}, 'Use one row per question, with these columns:'),
-        el('ol', { class: 'qb-cols' }, ...['Question', 'Option A', 'Option B', 'Option C', 'Option D', 'Correct option (A, B, C or D)', 'Explanation'].map(t => el('li', {}, t))),
+        sheetPreview(),
         el('p', {}, 'Optional: H = question in Hindi, I to L = Hindi options A to D, M = topic. A heading row is fine. Up to 500 questions.'),
         el('div', { class: 'btn-row' }, el('a', { class: 'ub-btn', href: TEMPLATE_XLSX, download: '' }, icon('file'), 'Sample Excel file'), el('a', { class: 'ub-btn', href: TEMPLATE_CSV, download: '' }, 'Sample CSV'))),
-      el('label', { class: 'qb-drop' }, icon('file'), el('span', {}, 'Choose an Excel or CSV file'), fileIn), problems);
+      dropZone(fileIn), problems);
 
     /* ---- tabs ---- */
     let tab = 'manual';
@@ -153,8 +172,8 @@ export function createQuizBuilder({ supabase, say, batchOptions }) {
       questions.length = 0; f.title.value = ''; f.instructions.value = ''; drawList(); drawExisting();
       say('Quiz created. Students of that batch can see it now.'); scrollTo({ top: 0, behavior: 'smooth' });
     });
-    const questionsCard = el('section', { class: 'card qb-card' }, el('h2', {}, '2. Questions'), tabs, body);
-    const reviewCard = el('section', { class: 'card qb-card' }, el('h2', {}, '3. Review and create'), summary, listBox, el('div', { class: 'btn-row' }, create,
+    const questionsCard = el('section', { class: 'card qb-card' }, el('h2', {}, 'Questions'), tabs, body);
+    const reviewCard = el('section', { class: 'card qb-card' }, el('h2', {}, 'Review and create'), summary, listBox, el('div', { class: 'btn-row' }, create,
       el('button', { class: 'ub-btn', type: 'button', onclick: () => { if (questions.length && confirm('Remove all questions from this list?')) { questions.length = 0; drawList(); } } }, 'Clear list')));
 
     /* ---- existing quizzes ---- */

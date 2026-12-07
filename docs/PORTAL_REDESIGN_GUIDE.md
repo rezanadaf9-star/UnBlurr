@@ -48,3 +48,9 @@ Goodies store, pop-ups and carousel, admin tables with side drawers, a screen to
 - On phones the page is pinned to the visible screen (`visualViewport`), so the keyboard pushes the input up instead of covering it.
 - Quizzes: `js/student-quiz.js` + `css/quiz.css` (start screen, timed exam, palette, mark for review, result with topic breakdown). Teachers still create quizzes in the admin panel; nothing in the database changed.
 - The Myelin logo is `assets/images/myelin-ai.svg`. Replace it with your own file of the same name to change it.
+
+## Premium redesign (css/premium.css)
+- One file, `css/premium.css`, is loaded last on every page and holds the whole premium look. Brand colours are unchanged (cyan `#01D3D4`, navy `#061226`).
+- Logo size: `.site-header .brand img` and `.p-head .brand img` in section 1. Round header controls (theme toggle and avatar) share `--ctl`.
+- Admin sidebar, cards, stats, tabs and tables: sections 3 to 5. Quiz builder: sections 6 and 10. Student quiz and exam: section 7.
+- Quiz sheet columns: A question, B to E options A to D, F correct option, G explanation. Optional H to L Hindi, M topic.

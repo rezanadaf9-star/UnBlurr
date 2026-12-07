@@ -72,3 +72,11 @@ if (location.protocol === 'file:') {
 document.querySelectorAll('form[data-auth]').forEach(f => f.addEventListener('submit', e => {
   if (!window.UB_AUTH_READY) { e.preventDefault(); f.querySelector('.form-status').textContent = 'This needs the site to run through Live Server or your live website. Open it that way and try again.'; }
 }));
+
+// Highlight the current page in the header nav.
+(function () {
+  var here = location.pathname.split('/').pop() || 'index.html';
+  document.querySelectorAll('.nav a').forEach(function (a) {
+    if (a.getAttribute('href') === here) a.setAttribute('aria-current', 'page');
+  });
+})();
