@@ -373,11 +373,13 @@ async function adminOverview() {
   line.setAttribute('points', perDay.map((n, i) => `${(i / 29) * 120},${28 - (n / max) * 26}`).join(' '));
   line.setAttribute('fill', 'none'); line.setAttribute('stroke', 'currentColor'); line.setAttribute('stroke-width', '1.5');
   spark.append(line);
-  const kpi = (n, l, key) => h('button', { class: 'stat', type: 'button', onclick: () => key && show(key) }, h('b', { class: 'num' }, String(n)), h('span', {}, l));
-  const trend = h('div', { class: 'stat' }, h('b', { class: 'num' }, String(perDay.reduce((a, b) => a + b, 0))), h('span', {}, 'New enrolments, last 30 days'), spark);
-  return h('div', {}, h('h1', {}, 'Overview'), h('p', { class: 'lede' }, 'What needs attention today.'),
-    h('div', { class: 'stats' }, kpi(students, 'Students', 'leads'), kpi(active, 'Active enrolments', 'enrol'), kpi(published, 'Published batches', 'batches'),
-      kpi(due, 'Fee instalments due', 'installments'), kpi(apps, 'New educator applications', 'educators'), kpi(msgs, 'Contact messages', 'messages'), trend));
+  const kpi = (n, l, key, ic, tone = '') => h('button', { class: 'stat ' + tone, type: 'button', onclick: () => key && show(key) }, h('span', { class: 'stat-ico' }, icon(ic)), h('b', { class: 'num' }, String(n)), h('span', {}, l));
+  const trend = h('div', { class: 'stat' }, h('span', { class: 'stat-ico' }, icon('trophy')), h('b', { class: 'num' }, String(perDay.reduce((a, b) => a + b, 0))), h('span', {}, 'New enrolments, last 30 days'), spark);
+  const hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  return h('div', {}, h('div', { class: 'hello' }, h('div', {}, h('h1', {}, greet), h('p', { class: 'lede' }, 'Here is what needs attention today.')), h('span', { class: 'when' }, today)),
+    h('div', { class: 'stats' }, kpi(students, 'Students', 'leads', 'users'), kpi(active, 'Active enrolments', 'enrol', 'check', 'ok'), kpi(published, 'Published batches', 'batches', 'book'),
+      kpi(due, 'Fee instalments due', 'installments', 'rupee', due ? 'warn' : ''), kpi(apps, 'New educator applications', 'educators', 'user', apps ? 'warn' : ''), kpi(msgs, 'Contact messages', 'messages', 'mail'), trend));
 }
 
 function closeMenus() {

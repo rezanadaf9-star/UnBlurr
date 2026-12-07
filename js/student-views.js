@@ -55,7 +55,8 @@ export function createStudentViews({ supabase, getUid, getProfile, getBatches, s
       ]);
       const doneIds = new Set(done.map(d => d.lesson_id)), mine = new Set(enr.map(e => e.id));
       const myLessons = lessons.filter(l => mine.has(l.batch_id)), next = myLessons.find(l => !doneIds.has(l.id));
-      const out = [el('h1', {}, `Hi, ${firstName(profile.full_name)}`), el('p', { class: 'lede' }, enr.length ? 'Here is where you left off.' : 'You are not in a batch yet. Pick a course below to begin.'), comingSoon()];
+      const hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+      const out = [el('div', { class: 'hello' }, el('div', {}, el('h1', {}, `${greet}, ${firstName(profile.full_name)}`), el('p', { class: 'lede' }, enr.length ? 'Here is where you left off.' : 'You are not in a batch yet. Pick a course below to begin.')), el('span', { class: 'when' }, new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }))), comingSoon()];
 
       const liveNow = liveNext.filter(c => Date.now() >= new Date(c.starts_at).getTime() - 600000 && Date.now() <= new Date(c.starts_at).getTime() + c.duration_min * 60000);
       if (liveNow.length) out.push(...liveNow.map(c => el('section', { class: 'live-hero' }, el('div', { class: 'grow' }, el('span', { class: 'live-badge' }, el('i'), 'Live now'), el('h2', {}, c.title), el('p', {}, c.batches?.name || '')),
