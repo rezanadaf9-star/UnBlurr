@@ -4,6 +4,7 @@ import { icon } from './ui/icons.js';
 import { date, percent, firstName, initials, rupee } from './ui/format.js';
 import { batchCard, emptyState, ring, skeleton } from './ui/components.js';
 import { createQuiz } from './student-quiz.js';
+import { createPractice } from './student-practice.js';
 import { pay } from './pay.js';
 
 const BUCKET = 'lecture-videos';
@@ -18,6 +19,7 @@ const art = html => { const t = document.createElement('template'); t.innerHTML 
 export function createStudentViews({ supabase, getUid, getProfile, getBatches, say, go }) {
   const q = t => supabase.from(t);
   const quizzes = createQuiz({ supabase, getUid, say, go: r => go(r) });
+  const pset = createPractice({ supabase, say, go: r => go(r) });
   const rows = async query => { const { data, error } = await query; if (error) say(error.message); return data || []; };
   const back = (label, route) => el('button', { class: 'back-link', type: 'button', onclick: () => go(route) }, icon('back'), label);
   const head = (title, lede) => (lede ? [el('h1', {}, title), el('p', { class: 'lede' }, lede)] : [el('h1', {}, title)]);
@@ -26,7 +28,7 @@ export function createStudentViews({ supabase, getUid, getProfile, getBatches, s
   async function leaderboard(batchId) { const { data, error } = await supabase.rpc('batch_leaderboard', { b: batchId, lim: 10 }); return error ? null : data; }
   function podium(list) {
     const top = list.filter(r => r.rank <= 3), me = list.find(r => r.is_me);
-    return [el('div', { class: 'podium' }, ...top.map(r => el('div', { class: 'p' + r.rank }, el('b', { class: 'num' }, '#' + r.rank), el('span', {}, r.display_name), el('small', { class: 'num' }, ` ${r.score} marks`)))),
+    return [el('div', { class: 'podium' }, ...top.map(r => el('div', { class: 'p' + r.rank }, el('span', { class: 'medal' }, icon('medal')), el('span', { class: 'pn' }, r.display_name), el('small', { class: 'num' }, `${r.score} marks`), el('b', { class: 'num' }, '#' + r.rank)))),
       me && el('div', { class: 'me-row' }, el('span', {}, 'Your rank'), el('b', { class: 'num' }, '#' + me.rank + ' \u00b7 ' + me.score + ' marks'))];
   }
 
@@ -268,19 +270,23 @@ export function createStudentViews({ supabase, getUid, getProfile, getBatches, s
     { k: 'homework', t: 'Homework', d: 'Daily homework from your teachers', ic: 'book' },
     { k: 'notes', t: 'Notes & Material', d: 'Notes and study sheets in one place', ic: 'bookmark' }];
 
-  async function practice(id, sec) {
+  async function practice(id, sec, extra) {
+    if (sec === 'set') return pset.run(id, extra);
     const [as, ms] = await Promise.all([rows(q('assignments').select('id,title,details,due_date,kind,link_url,created_at').eq('batch_id', id).order('created_at', { ascending: false })), rows(q('materials').select('id,title,url,kind,created_at').eq('batch_id', id).order('created_at', { ascending: false }))]);
     const items = k => [...as.filter(a => a.kind === k).map(a => ({ title: a.title, text: a.details, due: a.due_date, url: a.link_url, at: a.created_at })),
       ...ms.filter(m => (k === 'practice' && m.kind === 'practice') || (k === 'notes' && m.kind === 'notes')).map(m => ({ title: m.title, url: m.url, at: m.created_at }))];
     if (sec) {
       const s = SECTIONS.find(x => x.k === sec), list = items(sec);
-      return el('div', {}, back('Practice', `batch/${id}/practice`), el('h1', {}, s?.t || 'Practice'), el('p', { class: 'lede' }, s?.d || ''),
-        list.length ? el('div', { class: 'stack' }, ...list.map(i => el('article', { class: 'card pr-item' }, el('span', { class: 'mr-ico' }, icon(s.ic)), el('div', { class: 'grow' }, el('h3', {}, i.title), i.text ? el('p', {}, i.text) : false, el('small', { class: 'num' }, 'Added ' + date(i.at))),
+      const sets = sec === 'practice' ? await pset.browse(id) : false;
+      return el('div', {}, back('Practice', `batch/${id}/practice`), el('h1', {}, s?.t || 'Practice'), el('p', { class: 'lede' }, s?.d || ''), sets || false,
+        sets && list.length ? el('h2', { class: 'pz-h2' }, 'More material') : false,
+        sets && !list.length ? false : list.length ? el('div', { class: 'stack' }, ...list.map(i => el('article', { class: 'card pr-item' }, el('span', { class: 'mr-ico' }, icon(s.ic)), el('div', { class: 'grow' }, el('h3', {}, i.title), i.text ? el('p', {}, i.text) : false, el('small', { class: 'num' }, 'Added ' + date(i.at))),
           el('div', { class: 'pr-act' }, i.due ? el('span', { class: 'pill ' + (new Date(i.due) < new Date(new Date().toDateString()) ? 'bad' : 'warn') + ' num' }, 'Due ' + date(i.due)) : false,
             i.url ? el('a', { class: 'ub-btn primary', href: i.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open') : false)))) : emptyState('Nothing here yet', 'Your teacher has not added anything in this section.'));
     }
+    const setCount = await pset.countSets(id);
     return el('div', {}, ...head('Practice', 'Questions, assignments and homework for your batch.'), batchBar(id, 'practice'),
-      el('div', { class: 'pr-grid' }, ...SECTIONS.map(s => { const n = items(s.k).length;
+      el('div', { class: 'pr-grid' }, ...SECTIONS.map(s => { const n = items(s.k).length + (s.k === 'practice' ? setCount : 0);
         return el('button', { class: 'pr-card k-' + s.k, type: 'button', onclick: () => go(`batch/${id}/practice/${s.k}`) },
           el('span', { class: 'pr-art' }, el('i'), el('i'), el('i'), icon(s.ic)), el('span', { class: 'pr-body' }, el('b', {}, s.t), el('small', {}, s.d), el('span', { class: 'pill' }, n ? plural(n, 'item') : 'Empty')));
       })));

@@ -117,7 +117,7 @@ function activateChatMode() {
 
   aiWelcomeState.style.display = "flex";
 
-  chatInput.placeholder = "Chat with Myelin AI by Nadaf Creates...";
+  chatInput.placeholder = "Message Myelin AI by UnBlur...";
 
   chatInput.focus();
 }
@@ -213,9 +213,27 @@ function escapeHTML(text) {
    SCROLL CHAT
    ========================================================= */
 
-function scrollChatToBottom() {
+// The answer keeps typing, but the view only follows it while the reader
+// has not scrolled or touched the chat. Reaching the bottom again resumes it.
+let myelinAutoFollow = true;
+(function watchReaderScroll() {
+  if (!aiChatBody) return;
+  const pause = () => { myelinAutoFollow = false; };
+  ["wheel", "touchstart", "touchmove", "pointerdown"].forEach((t) =>
+    aiChatBody.addEventListener(t, pause, { passive: true }));
+  aiChatBody.addEventListener("keydown", (e) => {
+    if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(e.key)) pause();
+  });
+  aiChatBody.addEventListener("scroll", () => {
+    const gap = aiChatBody.scrollHeight - aiChatBody.scrollTop - aiChatBody.clientHeight;
+    if (!myelinAutoFollow && gap < 24) myelinAutoFollow = true;
+  }, { passive: true });
+})();
+
+function scrollChatToBottom(force) {
+  if (force) myelinAutoFollow = true;
   requestAnimationFrame(function () {
-    if (!aiChatBody) return;
+    if (!aiChatBody || !myelinAutoFollow) return;
     aiChatBody.scrollTo({
       top: aiChatBody.scrollHeight,
       behavior: "smooth",
@@ -226,7 +244,7 @@ function scrollChatToBottom() {
 // During typewriter playback, keep the currently revealed token in view.
 // Do not jump to the end of the full (still-hidden) answer before typing starts.
 function keepTypingTokenVisible(token, messageElement) {
-  if (!aiChatBody || !token) return;
+  if (!aiChatBody || !token || !myelinAutoFollow) return;
   const target = token.node || token;
   if (!target || !target.getBoundingClientRect) return;
 
@@ -336,7 +354,7 @@ function addUserMessage(message) {
   chatMessages.appendChild(messageElement);
 
   applyHindiFont(messageElement.querySelector(".message-content"));
-  scrollChatToBottom();
+  scrollChatToBottom(true);
 }
 
 /* =========================================================
@@ -660,6 +678,7 @@ async function addAIMessageWithAnimation(fullHTML, onComplete) {
   const avatarImage = messageElement.querySelector(".message-avatar img");
   if (avatarImage && !avatarImage.complete) avatarImage.addEventListener("load", () => alignMyelinAvatarToFirstLine(messageElement), { once: true });
   requestAnimationFrame(() => {
+    if (!myelinAutoFollow) return;
     const bodyRect = aiChatBody.getBoundingClientRect();
     const messageRect = messageElement.getBoundingClientRect();
     const relativeTop = messageRect.top - bodyRect.top + aiChatBody.scrollTop;
@@ -5601,7 +5620,7 @@ if (fullscreenButton && aiTutorWindow) {
     if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
     if (keyboard) {
       const chat = document.getElementById("aiChatBody");
-      if (chat) chat.scrollTop = chat.scrollHeight;
+      if (chat && myelinAutoFollow) chat.scrollTop = chat.scrollHeight;
     }
   }
   const schedule = () => { if (!frame) frame = requestAnimationFrame(apply); };

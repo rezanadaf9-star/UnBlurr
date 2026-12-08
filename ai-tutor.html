@@ -18,12 +18,14 @@
     // Runs before paint so the theme never flashes.
     (function () {
       var t; try { t = localStorage.getItem('unblurr-theme'); } catch (e) {}
-      if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      // The AI workspace is always dark, like other AI apps, so every part of it matches.
+      t = 'dark';
       document.documentElement.dataset.theme = t;
       document.documentElement.classList.add('js');
     })();
   </script>
   <link rel="stylesheet" href="css/premium.css">
+  <link rel="stylesheet" href="css/ai-app.css">
 </head>
 
 <body class="ai-page" data-role="student">
@@ -45,12 +47,15 @@
     </div>
   </header>
 
-  <main class="ai-main" id="main">
-    <!-- =================================================
-                     MODE SWITCHER
-                ================================================== -->
-
-          <div class="learning-mode-switcher">
+  <main class="ai-main ai-app" id="main">
+    <aside class="ai-side" id="aiSide" aria-label="AI Tutor menu">
+      <div class="ai-side-brand">
+        <span class="ai-side-logo"><img src="assets/images/myelin-ai.svg" alt=""></span>
+        <span><strong>Myelin AI</strong><small>by UnBlur</small></span>
+      </div>
+      <button class="ai-new" id="aiNewChat" type="button"><i class="fa-solid fa-plus"></i><span>New chat</span></button>
+      <p class="ai-side-h">Modes</p>
+      <div class="learning-mode-switcher">
             <div class="mode-switch-group">
               <button class="mode-switch active" id="writtenModeButton" type="button">
                 <i class="fa-solid fa-pen-to-square"></i>
@@ -70,9 +75,11 @@
                 <span> Voice Mode AI </span>
               </button>
             </div>
+      <p class="ai-side-h">Try asking</p>
+      <div class="ai-side-prompts" id="aiSidePrompts"></div>
+      <div class="ai-side-foot">Powered by Nadaf Creates</div>
+    </aside>
 
-            <div class="ai-page-label">Powered by Nadaf Creates</div>
-          </div>
 
           <!-- =================================================
                      AI CHAT WINDOW
@@ -88,7 +95,7 @@
                 </div>
 
                 <div class="company-name">
-                  <strong> Myelin AI by Nadaf </strong>
+                  <strong> Myelin AI by UnBlur </strong>
 
                   <div class="ai-online-status">
                     <span class="online-dot"></span>
@@ -243,7 +250,7 @@
                   <i class="fa-solid fa-plus"></i>
                 </button>
 
-                <textarea id="chatInput" rows="1" placeholder="Ask Nadaf Creates anything..."></textarea>
+                <textarea id="chatInput" rows="1" placeholder="Message Myelin AI by UnBlur..."></textarea>
 
                 <button class="input-action-button" id="microphoneButton" type="button" title="Use microphone">
                   <i class="fa-solid fa-microphone mic"></i>

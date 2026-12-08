@@ -54,3 +54,9 @@ Goodies store, pop-ups and carousel, admin tables with side drawers, a screen to
 - Logo size: `.site-header .brand img` and `.p-head .brand img` in section 1. Round header controls (theme toggle and avatar) share `--ctl`.
 - Admin sidebar, cards, stats, tabs and tables: sections 3 to 5. Quiz builder: sections 6 and 10. Student quiz and exam: section 7.
 - Quiz sheet columns: A question, B to E options A to D, F correct option, G explanation. Optional H to L Hindi, M topic.
+
+## Round 3 additions
+- AI Tutor is a full-window app (css/ai-app.css). It is always dark. Scroll pausing is in js/ai-tutor.js (`myelinAutoFollow`).
+- Dropdowns: js/ui/select.js upgrades every select in the portals. Add `data-native` to a select to keep the browser one.
+- Practice sets: js/practice-parse.js reads .docx, js/practice-builder.js is the admin screen, js/student-practice.js is the student screen. Needs migration 012.
+- Podium: `.podium .p1/.p2/.p3` in css/premium.css (gold, silver, bronze).

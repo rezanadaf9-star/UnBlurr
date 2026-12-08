@@ -23,11 +23,8 @@ function build(name) {
   document.addEventListener('click', () => { list.hidden = true; });
 }
 
-$('#theme').addEventListener('click', () => {
-  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = next;
-  try { localStorage.setItem('unblurr-theme', next); } catch (e) {}
-});
+// The AI workspace stays dark, so there is no theme switch on this page.
+$('#theme')?.remove();
 
 async function start() {
   if (!configured) return build('Student');          // Supabase not set up yet: show the page for preview
@@ -39,3 +36,17 @@ async function start() {
   supabase.rpc('log_login');
 }
 start();
+
+// Sidebar: new chat, and quick prompts that reuse the welcome-screen buttons.
+(function aiSidebar() {
+  const nc = document.getElementById('aiNewChat');
+  if (nc) nc.addEventListener('click', () => location.reload());
+  const box = document.getElementById('aiSidePrompts');
+  if (!box) return;
+  document.querySelectorAll('.suggested-prompt').forEach(b => {
+    const c = document.createElement('button');
+    c.type = 'button'; c.className = 'ai-side-prompt'; c.textContent = b.textContent.trim();
+    c.addEventListener('click', () => b.click());
+    box.append(c);
+  });
+})();

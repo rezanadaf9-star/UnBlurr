@@ -88,7 +88,7 @@ export function createQuiz({ supabase, getUid, say, go }) {
 
   function board(list) {
     const top = list.filter(r => r.rank <= 3), me = list.find(r => r.is_me);
-    return [el('div', { class: 'podium' }, ...top.map(r => el('div', { class: 'p' + r.rank }, el('b', { class: 'num' }, '#' + r.rank), el('span', {}, r.display_name), el('small', { class: 'num' }, ` ${num(r.score)} marks`)))),
+    return [el('div', { class: 'podium' }, ...top.map(r => el('div', { class: 'p' + r.rank }, el('span', { class: 'medal' }, icon('medal')), el('span', { class: 'pn' }, r.display_name), el('small', { class: 'num' }, `${num(r.score)} marks`), el('b', { class: 'num' }, '#' + r.rank)))),
       me ? el('div', { class: 'me-row' }, el('span', {}, 'Your rank'), el('b', { class: 'num' }, '#' + me.rank + ' \u00b7 ' + num(me.score) + ' marks')) : false];
   }
 
@@ -294,14 +294,14 @@ export function createQuiz({ supabase, getUid, say, go }) {
       neg && n.bad ? el('p', { class: 'qz-note' }, `${num(n.bad * neg)} marks were taken off for ${plural(n.bad, 'wrong answer')}.`) : false,
       lb.data?.length > 1 ? el('div', {}, el('div', { class: 'sec-head' }, el('h2', {}, 'Top of this quiz')), el('div', { class: 'card' }, lb.data.map(r => el('div', { class: 'row-item' + (r.is_me ? ' me' : '') }, el('b', { class: 'num rk' }, '#' + r.rank), el('div', { class: 'grow' }, el('b', {}, r.display_name + (r.is_me ? ' (you)' : ''))), el('span', { class: 'num' }, num(r.score) + ' marks'))))) : false,
       sorted.length ? el('div', {}, el('div', { class: 'sec-head' }, el('h2', {}, 'By topic')),
-        el('div', { class: 'card' }, sorted.map(([t, [a, b]]) => { const p = percent(a, b); return el('div', { class: 'row-item' }, el('div', { class: 'grow' }, el('b', { class: 'wrap' }, t), el('div', { class: 'bar-track ' + grade(p) }, el('i', { progress: p }))), p < 50 ? el('span', { class: 'pill bad' }, 'Needs work') : false, el('span', { class: 'num' }, `${a}/${b}`)); }))) : false,
+        el('div', { class: 'card' }, sorted.map(([t, [a, b]]) => { const p = percent(a, b); return el('div', { class: 'row-item' }, el('div', { class: 'grow' }, el('b', { class: 'tname' }, t), el('div', { class: 'bar-track ' + grade(p) }, el('i', { progress: p }))), p < 50 ? el('span', { class: 'pill bad' }, 'Needs work') : false, el('span', { class: 'num' }, `${a}/${b}`)); }))) : false,
       el('div', { class: 'sec-head' }, el('h2', {}, 'Review your answers')), chips, reviewBox,
       el('p', {}, el('button', { class: 'ub-btn', type: 'button', onclick: back }, 'Back to quizzes')));
   }
 
   function reviewCard(r, k, st, lg) {
     const hi = lg === 'hi' && r.question_hi, options = hi && Array.isArray(r.options_hi) && r.options_hi.length === r.options.length ? r.options_hi : r.options;
-    return el('article', { class: 'qz-rv card ' + st },
+    return el('article', { class: 'qz-rv card s-' + st },
       el('div', { class: 'qz-q-head' }, el('span', { class: 'qx-qn num' }, 'Question ' + (k + 1)), el('span', { class: 'pill ' + (st === 'skip' ? '' : st) }, st === 'ok' ? 'Correct' : st === 'bad' ? 'Wrong' : 'Skipped'), r.topic ? el('span', { class: 'pill' }, r.topic) : false,
         el('span', { class: 'qz-marks num' }, st === 'ok' ? `+${num(r.marks)}` : st === 'bad' && +r.negative_marks ? `\u2212${num(r.negative_marks)}` : '0')),
       el('h3', { class: 'qx-text', lang: hi ? 'hi' : false }, hi ? r.question_hi : r.question),

@@ -7,6 +7,7 @@ import { el as h } from './ui/dom.js';
 import { icon } from './ui/icons.js';
 import { emptyState } from './ui/components.js';
 import { createQuizBuilder } from './quiz-builder.js';
+import { createPracticeBuilder } from './practice-builder.js';
 import { initials, date } from './ui/format.js';
 
 const role = document.body.dataset.role;      // student | teacher | admin
@@ -143,6 +144,9 @@ const liveView = {
 // Quiz builder: details, questions typed in or uploaded from Excel / CSV, then one safe "create" step. See js/quiz-builder.js.
 const quizBuilder = createQuizBuilder({ supabase, say, batchOptions: () => taught() });
 const quizView = { l: 'Quizzes', render: () => quizBuilder.render() };
+// Practice sets from a Word (.docx) file. See js/practice-builder.js and js/practice-parse.js.
+const practiceBuilder = createPracticeBuilder({ supabase, say, batchOptions: () => taught() });
+const practiceView = { l: 'Practice sets', render: () => practiceBuilder.render() };
 
 // Attendance, time spent, last login and quiz average per student. Teachers see their batches, parents their children.
 async function attendanceReport() {
@@ -202,7 +206,7 @@ const VIEWS = {
       save: v => q('complaints').insert(v), list: () => rows('complaints', 'subject,status,created_at', c => `${c.subject} · ${c.status} · ${new Date(c.created_at).toLocaleDateString()}`) }
   },
   teacher: {
-    live: liveView, quiz: quizView, attendance: { l: 'Attendance', render: attendanceReport },
+    live: liveView, quiz: quizView, practice: practiceView, attendance: { l: 'Attendance', render: attendanceReport },
     batches: { l: 'My batches', list: () => rows('batch_teachers', 'batches(name,start_date)', e => e.batches?.name, r => r.order('batch_id')) },
     students: { l: 'My students', list: () => rows('enrolments', 'status,profiles(full_name,class_level),batches(name)', e => `${e.profiles?.full_name} · Class ${e.profiles?.class_level ?? '-'} · ${e.batches?.name} · ${e.status}`) },
     video: videoView,
@@ -227,7 +231,7 @@ const VIEWS = {
     profile: profileView
   },
   admin: {
-    live: liveView, quiz: quizView, attendance: { l: 'Attendance', render: attendanceReport },
+    live: liveView, quiz: quizView, practice: practiceView, attendance: { l: 'Attendance', render: attendanceReport },
     home: { l: 'Overview', render: adminOverview, _old: async () => {
       const [s, b, e, d, a, m] = await Promise.all([count('profiles', r => r.eq('role', 'student')), count('batches', r => r.eq('status', 'published')), count('enrolments', r => r.eq('status', 'active')), count('installments', r => r.eq('status', 'due')), count('educator_applications', r => r.eq('status', 'new')), count('contact_messages')]);
       return [`Students: ${s}`, `Published batches: ${b}`, `Active enrolments: ${e}`, `Fee instalments due: ${d}`, `New educator applications: ${a}`, `Contact messages: ${m}`];
@@ -400,14 +404,14 @@ async function start() {
   const offline = role === 'student' && p.student_mode === 'offline';
   profile = p;
   const NAV = {
-    teacher: ['batches', 'live', 'quiz', 'attendance', 'doubts'],
+    teacher: ['batches', 'live', 'quiz', 'practice', 'attendance', 'doubts'],
     parent: ['overview', 'progress', 'fees', 'complaints']
   };
   const MENU = {
     teacher: ['students', 'lecture', 'video', 'notes', 'assignments', 'news', 'profile'],
     parent: [], admin: []
   };
-  const GROUPS = [['Overview', ['home']], ['Academics', ['courses', 'batches', 'video', 'live', 'quiz', 'attendance']], ['People', ['users', 'enrol', 'teachers', 'leads', 'educators']],
+  const GROUPS = [['Overview', ['home']], ['Academics', ['courses', 'batches', 'video', 'live', 'quiz', 'practice', 'attendance']], ['People', ['users', 'enrol', 'teachers', 'leads', 'educators']],
     ['Money', ['orders', 'installments', 'fees', 'payments', 'offline']], ['Communication', ['news', 'messages']]];
   const goTo = k => () => show(k);
   if (role === 'admin') {

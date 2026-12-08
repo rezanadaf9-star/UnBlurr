@@ -181,7 +181,7 @@ export function createQuizBuilder({ supabase, say, batchOptions }) {
     async function drawExisting() {
       const { data } = await q('quizzes').select('id,title,duration_min,total_marks,marks_correct,negative_marks,opens_at,closes_at,batches(name)').order('created_at', { ascending: false });
       existing.replaceChildren(el('h2', { class: 'qb-h2' }, 'Your quizzes'), ...(data?.length ? [el('div', { class: 'card' }, data.map(z => el('div', { class: 'row-item' },
-        el('div', { class: 'grow' }, el('b', { class: 'wrap' }, z.title), el('small', {}, `${z.batches?.name || ''} \u00b7 ${num(z.total_marks)} marks \u00b7 ${z.duration_min} min \u00b7 +${num(z.marks_correct)} / \u2212${num(z.negative_marks)}${z.opens_at ? ' \u00b7 opens ' + date(z.opens_at) : ''}`)),
+        el('div', { class: 'grow' }, el('b', { class: 'tname' }, z.title), el('small', {}, `${z.batches?.name || ''} \u00b7 ${num(z.total_marks)} marks \u00b7 ${z.duration_min} min \u00b7 +${num(z.marks_correct)} / \u2212${num(z.negative_marks)}${z.opens_at ? ' \u00b7 opens ' + date(z.opens_at) : ''}`)),
         el('button', { class: 'ub-btn', type: 'button', onclick: async () => { if (!confirm(`Delete "${z.title}" and every student's result for it?`)) return; const { error } = await q('quizzes').delete().eq('id', z.id); if (error) return say(error.message); drawExisting(); } }, 'Delete'))))] : [el('p', { class: 'lede' }, 'No quizzes yet.')]));
     }
     drawList(); drawExisting();

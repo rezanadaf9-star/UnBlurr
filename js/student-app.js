@@ -52,7 +52,7 @@ async function render() {
         else if (seg[0] === 'live') { active = `batch/${b}/lectures`; page = await views.live(b, seg[2]); }
         else {
           const tab = seg[2] || 'lectures'; active = `batch/${b}/${tab}`;
-          page = tab === 'practice' ? await views.practice(b, seg[3]) : tab === 'quizzes' ? await views.quizzes({ batches: batches.filter(x => x.id === b) }) : await views.lectures(b, seg[3]);
+          page = tab === 'practice' ? await views.practice(b, seg[3], seg[4]) : tab === 'quizzes' ? await views.quizzes({ batches: batches.filter(x => x.id === b) }) : await views.lectures(b, seg[3]);
         }
         break;
       }
